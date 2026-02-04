@@ -7,9 +7,25 @@ import '../product/product_list_page.dart';
 import '../cashier/cashier_page.dart';
 import '../printing/bulk_print_page.dart';
 import '../history/history_page.dart';
+import 'package:smartcampus/utils/permission_helper.dart';
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  @override
+  void initState() {
+    super.initState();
+
+    // Panggil Request Permission setelah tampilan selesai dirender
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      PermissionHelper.requestAppPermissions(context);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -250,7 +266,10 @@ class _MenuCard extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: onTap,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            onTap();
+          },
           borderRadius: BorderRadius.circular(20),
           child: Padding(
             padding: const EdgeInsets.all(20),

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../controllers/cashier_controller.dart';
-import 'package:smartcampus/providers/cart_provider.dart';
+import '../../../providers/cart_provider.dart';
+import '../../../models/product_model.dart';
+import '../../../utils/currency_format.dart'; // Pastikan import ini ada
 
 class SearchProductSheet extends StatefulWidget {
   const SearchProductSheet({super.key});
@@ -11,109 +13,152 @@ class SearchProductSheet extends StatefulWidget {
 }
 
 class _SearchProductSheetState extends State<SearchProductSheet> {
-  String _query = "";
+  final TextEditingController _searchCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    // Reset pencarian saat dibuka
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Provider.of<CashierController>(context, listen: false).searchProducts("");
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final controller = Provider.of<CashierController>(context, listen: false);
-    final cartProvider = Provider.of<CartProvider>(context, listen: false);
-    final allProducts = controller.allProducts;
-    print("Jumlah Produk di Controller: ${allProducts.length}");
-
-    final filteredList = _query.isEmpty
-        ? allProducts
-        : allProducts
-              .where((p) => p.name.toLowerCase().contains(_query.toLowerCase()))
-              .toList();
-
-    return Container(
-      // Atur tinggi sheet (misal 85% layar)
-      height: MediaQuery.of(context).size.height * 0.85,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        children: [
-          // 1. Garis kecil di atas (pemanis)
-          Container(
-            width: 40,
-            height: 4,
-            margin: const EdgeInsets.only(bottom: 20),
-            decoration: BoxDecoration(
-              color: Colors.grey[300],
-              borderRadius: BorderRadius.circular(10),
-            ),
+    return DraggableScrollableSheet(
+      initialChildSize: 0.9,
+      minChildSize: 0.5,
+      maxChildSize: 0.95,
+      builder: (_, scrollController) {
+        return Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
           ),
-
-          // 2. Input Search
-          TextField(
-            autofocus: true, // Keyboard langsung muncul
-            decoration: InputDecoration(
-              hintText: "Cari nama barang...",
-              prefixIcon: const Icon(Icons.search),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 12,
-              ),
-            ),
-            onChanged: (val) {
-              setState(() {
-                _query = val; // Update UI lokal saat mengetik
-              });
-            },
-          ),
-
-          const SizedBox(height: 10),
-
-          // 3. List Hasil Pencarian
-          Expanded(
-            child: filteredList.isEmpty
-                ? const Center(child: Text("Barang tidak ditemukan"))
-                : ListView.separated(
-                    itemCount: filteredList.length,
-                    separatorBuilder: (_, __) => const Divider(),
-                    itemBuilder: (context, index) {
-                      final product = filteredList[index];
-                      return ListTile(
-                        title: Text(
-                          product.name,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Text(
-                          "Rp ${product.price}",
-                        ), // Sesuaikan format currency
-                        trailing: IconButton(
-                          icon: const Icon(
-                            Icons.add_circle,
-                            color: Colors.green,
-                          ),
-                          onPressed: () {
-                            final cartProvider = Provider.of<CartProvider>(
-                              context,
-                              listen: false,
-                            );
-                            cartProvider.addToCart(product);
-                            Navigator.pop(context);
-                          },
-                        ),
-                        onTap: () {
-                          controller.addToCartFromSearch(
-                            context,
-                            product,
-                            cartProvider,
-                          );
-                          Navigator.pop(context);
-                        },
-                      );
-                    },
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              // 1. Header & Close Button
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    "Cari Produk",
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
+                  IconButton(
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+
+              // 2. Search Field
+              TextField(
+                controller: _searchCtrl,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: "Ketik nama barang...",
+                  prefixIcon: const Icon(Icons.search),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 15),
+                ),
+                onChanged: (val) {
+                  Provider.of<CashierController>(
+                    context,
+                    listen: false,
+                  ).searchProducts(val);
+                },
+              ),
+              const SizedBox(height: 10),
+
+              // 3. Result List
+              Expanded(
+                child: Consumer2<CashierController, CartProvider>(
+                  builder: (context, cashierCtrl, cart, _) {
+                    final results = cashierCtrl.searchResults;
+
+                    if (results.isEmpty) {
+                      return Center(
+                        child: Text(
+                          "Barang tidak ditemukan",
+                          style: TextStyle(color: Colors.grey[400]),
+                        ),
+                      );
+                    }
+
+                    return ListView.separated(
+                      controller: scrollController,
+                      itemCount: results.length,
+                      separatorBuilder: (_, __) => const Divider(),
+                      itemBuilder: (ctx, i) {
+                        final product = results[i];
+                        return _buildItemTile(
+                          context,
+                          product,
+                          cashierCtrl,
+                          cart,
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-        ],
+        );
+      },
+    );
+  }
+
+  Widget _buildItemTile(
+    BuildContext context,
+    Product product,
+    CashierController controller,
+    CartProvider cart,
+  ) {
+    // Cek Stok di Keranjang untuk UI sisa stok real-time
+    int qtyInCart = 0;
+    try {
+      qtyInCart = cart.items
+          .firstWhere((element) => element.product.id == product.id)
+          .qty;
+    } catch (_) {}
+
+    int sisaStok = product.stock - qtyInCart;
+
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(
+        product.name,
+        style: const TextStyle(fontWeight: FontWeight.bold),
+      ),
+      subtitle: Text(
+        "Stok: $sisaStok  |  ${CurrencyFormat.convertToIdr(product.price, 0)}",
+        style: TextStyle(color: sisaStok <= 0 ? Colors.red : Colors.grey[600]),
+      ),
+      trailing: ElevatedButton(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: sisaStok > 0 ? Colors.green : Colors.grey,
+          shape: const CircleBorder(),
+          padding: const EdgeInsets.all(10),
+        ),
+        onPressed: sisaStok > 0
+            ? () {
+                controller.addToCartFromSearch(product, cart);
+              }
+            : null,
+        child: const Icon(Icons.add, color: Colors.white),
       ),
     );
   }

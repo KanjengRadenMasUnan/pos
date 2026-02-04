@@ -43,7 +43,7 @@ class AddProductPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // --- BAGIAN 1: SCANNER UI ---
+                  // --- BAGIAN 1: SCANNER UI (TAMPILAN BARU) ---
                   _buildScannerSection(context, controller),
 
                   const SizedBox(height: 25),
@@ -52,6 +52,7 @@ class AddProductPage extends StatelessWidget {
                   _buildLabel("Nama Barang"),
                   TextField(
                     controller: controller.nameController,
+                    textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
                       hintText: "Masukan Nama Barang",
                       border: OutlineInputBorder(),
@@ -74,6 +75,8 @@ class AddProductPage extends StatelessWidget {
                   TextField(
                     controller: controller.stockController,
                     keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => controller.saveProduct(context),
                     decoration: const InputDecoration(
                       hintText: "0",
                       border: OutlineInputBorder(),
@@ -127,14 +130,20 @@ class AddProductPage extends StatelessWidget {
 
                               // Jika sukses (savedProduct tidak null), tampilkan Popup QR
                               if (savedProduct != null && context.mounted) {
-                                bool isManual =
+                                // Cek apakah manual atau scan
+                                bool isScanned =
                                     controller.scannedBarcode != null;
-                                if (!isManual) {
+
+                                if (!isScanned) {
+                                  // Jika Auto-ID (Barang Curah), Tampilkan QR untuk dicetak
                                   _showQrPopup(context, savedProduct);
                                 } else {
+                                  // Jika Scan (Barang Pabrikan), Cukup notifikasi sukses
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     const SnackBar(
-                                      content: Text("✅ Data tersimpan!"),
+                                      content: Text(
+                                        "✅ Data berhasil disimpan!",
+                                      ),
                                       backgroundColor: Colors.green,
                                     ),
                                   );
@@ -167,79 +176,113 @@ class AddProductPage extends StatelessWidget {
     );
   }
 
+  // === TAMPILAN SCANNER BARU (TANPA INPUT MANUAL) ===
   Widget _buildScannerSection(
     BuildContext context,
     AddProductController controller,
   ) {
     bool hasCode = controller.scannedBarcode != null;
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: hasCode ? Colors.green[50] : Colors.blue[50],
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: hasCode ? Colors.green.shade200 : Colors.blue.shade200,
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            hasCode ? Icons.qr_code_2 : Icons.auto_awesome,
-            color: hasCode ? Colors.green[700] : Colors.blue[700],
-            size: 30,
-          ),
-          const SizedBox(width: 15),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  hasCode ? "Barcode Terdeteksi" : "Otomatis (QR Code)",
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: hasCode ? Colors.green[800] : Colors.blue[800],
-                  ),
-                ),
-                Text(
-                  hasCode
-                      ? controller.scannedBarcode!
-                      : "Kode akan dibuat sistem",
-                  style: TextStyle(fontSize: 12, color: Colors.grey[700]),
-                ),
-              ],
-            ),
-          ),
-          if (hasCode)
-            IconButton(
-              icon: const Icon(Icons.close, color: Colors.red),
-              onPressed: controller.resetScan,
-            )
-          else
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: Colors.black,
-                elevation: 0,
-                side: BorderSide(color: Colors.grey.shade300),
-              ),
-              icon: const Icon(Icons.qr_code_scanner, size: 18),
-              label: const Text("SCAN"),
-              onPressed: () {
-                // Navigasi ke Scanner
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (ctx) => _SimpleScannerPage(
-                      onDetect: (code) {
-                        controller.setScannedCode(code);
-                        Navigator.pop(ctx);
-                      },
-                    ),
-                  ),
-                );
+
+    return InkWell(
+      onTap: () {
+        // Navigasi ke Scanner
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (ctx) => _SimpleScannerPage(
+              onDetect: (code) {
+                controller.setScannedCode(code);
+                Navigator.pop(ctx);
               },
             ),
-        ],
+          ),
+        );
+      },
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 20),
+        decoration: BoxDecoration(
+          // Warna Background: Hijau lembut jika ada data, Abu lembut jika kosong
+          color: hasCode ? Colors.green.shade50 : Colors.grey.shade50,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            // Warna Garis: Hijau tebal jika ada data, Abu putus-putus jika kosong
+            color: hasCode ? Colors.green.shade600 : Colors.grey.shade400,
+            width: hasCode ? 2 : 1.5,
+          ),
+        ),
+        child: Row(
+          children: [
+            // 1. IKON BESAR
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: hasCode ? Colors.white : Colors.grey.shade200,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                hasCode ? Icons.qr_code_2 : Icons.qr_code_scanner_rounded,
+                size: 32,
+                color: hasCode ? Colors.green.shade700 : Colors.grey.shade700,
+              ),
+            ),
+
+            const SizedBox(width: 15),
+
+            // 2. TEKS KETERANGAN
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    hasCode ? "Barcode Terdeteksi" : "Scan Barcode Produk",
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: hasCode ? Colors.green.shade800 : Colors.black87,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    hasCode
+                        ? controller
+                              .scannedBarcode! // Tampilkan Kode Hasil Scan
+                        : "Klik kotak ini untuk mulai scan kamera",
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: hasCode ? Colors.black87 : Colors.grey.shade600,
+                      fontWeight: hasCode ? FontWeight.bold : FontWeight.normal,
+                    ),
+                  ),
+                  if (!hasCode) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      "(Atau biarkan kosong untuk Auto-ID)",
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: Colors.grey.shade500,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+
+            // 3. TOMBOL HAPUS (Hanya muncul jika sudah scan)
+            if (hasCode)
+              IconButton(
+                onPressed: () {
+                  controller.resetScan();
+                },
+                icon: const Icon(Icons.close_rounded, color: Colors.red),
+                tooltip: "Hapus Barcode",
+              )
+            else
+              const Icon(Icons.chevron_right, color: Colors.grey),
+          ],
+        ),
       ),
     );
   }
@@ -339,7 +382,7 @@ class AddProductPage extends StatelessWidget {
   }
 }
 
-// --- SUB-WIDGETS (Bisa dipindah ke folder widgets/ nanti) ---
+// --- SUB-WIDGETS ---
 
 class _SimpleScannerPage extends StatelessWidget {
   final Function(String) onDetect;
@@ -347,9 +390,8 @@ class _SimpleScannerPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Controller scanner
     final MobileScannerController cameraController = MobileScannerController(
-      detectionTimeoutMs: 1500, // Cegah scan ganda cepat
+      detectionTimeoutMs: 1500,
     );
 
     return Scaffold(

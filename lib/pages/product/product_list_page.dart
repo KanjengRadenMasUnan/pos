@@ -4,6 +4,8 @@ import '../../controllers/product_list_controller.dart';
 import '../../models/product_model.dart';
 import '../../utils/currency_format.dart';
 import '../../config/app_theme.dart';
+import '../../widgets/shimmer_loading.dart';
+import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 
 class ProductListPage extends StatelessWidget {
   const ProductListPage({super.key});
@@ -44,7 +46,7 @@ class ProductListPage extends StatelessWidget {
               child: Consumer<ProductListController>(
                 builder: (context, controller, child) {
                   if (controller.isLoading) {
-                    return const Center(child: CircularProgressIndicator());
+                    return const ShimmerList();
                   }
 
                   if (controller.filteredProducts.isEmpty) {
@@ -56,19 +58,37 @@ class ProductListPage extends StatelessWidget {
                     );
                   }
 
-                  return ListView.builder(
-                    padding: const EdgeInsets.all(10),
-                    itemCount: controller.filteredProducts.length,
-                    itemBuilder: (context, index) {
-                      final product = controller.filteredProducts[index];
-                      return _ProductCard(
-                        product: product,
-                        onEdit: () =>
-                            _showEditDialog(context, product, controller),
-                        onDelete: () =>
-                            _showDeleteDialog(context, product, controller),
-                      );
-                    },
+                  return AnimationLimiter(
+                    child: ListView.builder(
+                      padding: const EdgeInsets.all(10),
+                      itemCount: controller.filteredProducts.length,
+                      itemBuilder: (context, index) {
+                        final product = controller.filteredProducts[index];
+
+                        return AnimationConfiguration.staggeredList(
+                          position: index,
+                          duration: const Duration(milliseconds: 375),
+                          child: SlideAnimation(
+                            verticalOffset: 50.0,
+                            child: FadeInAnimation(
+                              child: _ProductCard(
+                                product: product,
+                                onEdit: () => _showEditDialog(
+                                  context,
+                                  product,
+                                  controller,
+                                ),
+                                onDelete: () => _showDeleteDialog(
+                                  context,
+                                  product,
+                                  controller,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   );
                 },
               ),
@@ -161,13 +181,7 @@ class ProductListPage extends StatelessWidget {
     Product product,
     ProductListController ctrl,
   ) {
-    // Controller text tetap di UI lokal untuk dialog edit karena sifatnya sementara
-    final nameCtrl = TextEditingController(text: product.name);
-    final priceCtrl = TextEditingController(text: product.price.toString());
-    final stockCtrl = TextEditingController(text: product.stock.toString());
-    String selectedCat = ctrl.editCategories.contains(product.category)
-        ? product.category
-        : "Umum";
+    ctrl.prepareEdit(product);
 
     showDialog(
       context: context,
@@ -180,27 +194,26 @@ class ProductListPage extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextField(
-                    controller: nameCtrl,
+                    controller: ctrl.nameEditCtrl,
                     decoration: const InputDecoration(labelText: "Nama"),
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
-                    value: selectedCat,
+                    value: ctrl.selectedEditCategory,
                     items: ctrl.editCategories
                         .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                         .toList(),
-                    onChanged: (v) => setStateDialog(() => selectedCat = v!),
+                    onChanged: (v) =>
+                        setStateDialog(() => ctrl.selectedEditCategory = v!),
                     decoration: const InputDecoration(labelText: "Kategori"),
                   ),
-                  const SizedBox(height: 10),
                   TextField(
-                    controller: priceCtrl,
+                    controller: ctrl.priceEditCtrl,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(labelText: "Harga"),
                   ),
-                  const SizedBox(height: 10),
                   TextField(
-                    controller: stockCtrl,
+                    controller: ctrl.stockEditCtrl,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(labelText: "Stok"),
                   ),
@@ -209,19 +222,22 @@ class ProductListPage extends StatelessWidget {
             ),
             actions: [
               TextButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: () {
+                  ctrl.disposeEditControllers();
+                  Navigator.pop(context);
+                },
                 child: const Text("Batal"),
               ),
               ElevatedButton(
                 onPressed: () async {
                   Navigator.pop(context);
-                  await ctrl.updateProduct(
-                    product.id,
-                    nameCtrl.text,
-                    int.parse(priceCtrl.text),
-                    int.parse(stockCtrl.text),
-                    selectedCat,
-                  );
+                  bool success = await ctrl.saveEdit(product.id);
+                  ctrl.disposeEditControllers();
+                  if (success && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text("Data berhasil diupdate")),
+                    );
+                  }
                 },
                 child: const Text("SIMPAN"),
               ),

@@ -1,8 +1,8 @@
 import 'package:dio/dio.dart';
-import '../config/app_config.dart'; // Import config dari folder baru
-import '../models/product_model.dart'; // Import model dari folder baru
-import '../models/cart_item_model.dart'; // Import cart item model
-import '../models/transaction_model.dart'; // Import transaction model
+import '../config/app_config.dart';
+import '../models/product_model.dart';
+import '../models/cart_item_model.dart';
+import '../models/transaction_model.dart';
 
 class ApiService {
   late final Dio _dio;
@@ -11,22 +11,37 @@ class ApiService {
     _dio = Dio(
       BaseOptions(
         baseUrl: Config.baseUrl,
-        connectTimeout: const Duration(seconds: 10),
-        receiveTimeout: const Duration(seconds: 10),
+        connectTimeout: const Duration(seconds: 70),
+        receiveTimeout: const Duration(seconds: 70),
         headers: {
           "Accept": "application/json",
           "Content-Type": "application/json",
         },
-        validateStatus: (status) => true,
       ),
     );
   }
 
-  // ===========================================================================
-  // BAGIAN 1: PRODUK (CRUD)
-  // ===========================================================================
+  String _handleError(dynamic e) {
+    if (e is DioException) {
+      if (e.type == DioExceptionType.connectionTimeout)
+        return "Koneksi timeout. Cek internet.";
+      if (e.response != null) {
+        return "Server Error (${e.response?.statusCode}): ${e.response?.statusMessage}";
+      }
+      return "Gagal terhubung ke server.";
+    }
+    return e.toString();
+  }
 
-  // 1. Tambah Barang
+  Future<void> wakeUpServer() async {
+    try {
+      await _dio.get(
+        '/',
+        options: Options(receiveTimeout: const Duration(seconds: 5)),
+      );
+    } catch (_) {}
+  }
+
   Future<Product?> addProduct(
     String name,
     int price,
@@ -41,47 +56,31 @@ class ApiService {
         "stock": stock,
         "category": category,
       };
-
-      if (code != null && code.isNotEmpty) {
-        data['code'] = code;
-      }
+      if (code != null && code.isNotEmpty) data['code'] = code;
 
       Response response = await _dio.post('/products', data: data);
 
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        var body = response.data;
-        if (body == null) throw Exception("Server mereturn data kosong.");
-
-        if (body is Map && body['data'] != null) {
-          return Product.fromJson(Map<String, dynamic>.from(body['data']));
-        } else if (body is Map && body.containsKey('id')) {
-          return Product.fromJson(Map<String, dynamic>.from(body));
-        }
-        return null;
-      } else {
-        String msg = "Gagal menyimpan";
-        if (response.data is Map && response.data['message'] != null) {
-          msg = response.data['message'].toString();
-        }
-        throw Exception(msg);
+      var body = response.data;
+      if (body is Map && body['data'] != null) {
+        return Product.fromJson(Map<String, dynamic>.from(body['data']));
       }
+      return Product.fromJson(Map<String, dynamic>.from(body));
     } catch (e) {
-      rethrow;
+      throw Exception(_handleError(e));
     }
   }
 
-  // 2. Ambil Semua Barang
   Future<List<Product>> getAllProducts() async {
     try {
       Response response = await _dio.get('/products');
       return _parseProductList(response.data);
     } catch (e) {
-      print("API Error (getAllProducts): $e");
-      return [];
+      print("API Error: $e");
+      return []; // Return list kosong agar UI tidak error
     }
   }
 
-  // 3. Cari Barang (Search Bar)
+  // Search & Get By Code
   Future<List<Product>> searchProducts(String query) async {
     try {
       Response response = await _dio.get(
@@ -90,31 +89,24 @@ class ApiService {
       );
       return _parseProductList(response.data);
     } catch (e) {
-      print("API Error (searchProducts): $e");
       return [];
     }
   }
 
-  // 4. Cari Barang by Kode (Scanner)
   Future<Product?> getProductByCode(String code) async {
     try {
       Response response = await _dio.get('/products/$code');
-      if (response.statusCode == 200 && response.data != null) {
-        var body = response.data;
-        // Handle format response yang mungkin beda-beda
-        var productData = (body is Map && body['data'] != null)
-            ? body['data']
-            : body;
-        return Product.fromJson(Map<String, dynamic>.from(productData));
-      }
-      return null;
+      var body = response.data;
+      var productData = (body is Map && body['data'] != null)
+          ? body['data']
+          : body;
+      return Product.fromJson(Map<String, dynamic>.from(productData));
     } catch (e) {
-      print("API Error (getProductByCode): $e");
       return null;
     }
   }
 
-  // 5. Update Barang
+  // Update & Delete
   Future<bool> updateProduct(
     int id,
     String name,
@@ -123,7 +115,7 @@ class ApiService {
     String category,
   ) async {
     try {
-      Response response = await _dio.put(
+      await _dio.put(
         '/products/$id',
         data: {
           "name": name,
@@ -132,31 +124,24 @@ class ApiService {
           "category": category,
         },
       );
-      return response.statusCode == 200;
+      return true;
     } catch (e) {
-      print("API Error (updateProduct): $e");
       return false;
     }
   }
 
-  // 6. Hapus Barang
   Future<bool> deleteProduct(int id) async {
     try {
-      Response response = await _dio.delete('/products/$id');
-      return response.statusCode == 200 || response.statusCode == 204;
+      await _dio.delete('/products/$id');
+      return true;
     } catch (e) {
-      print("API Error (deleteProduct): $e");
       return false;
     }
   }
 
-  // ===========================================================================
-  // BAGIAN 2: TRANSAKSI (CHECKOUT)
-  // ===========================================================================
-
+  // Checkout
   Future<String?> checkout(List<CartItem> items, int total) async {
     try {
-      // Mapping CartItem ke JSON
       List<Map<String, dynamic>> itemsJson = items.map((item) {
         return {
           "product_id": item.product.id,
@@ -169,63 +154,46 @@ class ApiService {
         '/checkout',
         data: {"total_amount": total, "items": itemsJson},
       );
-
-      if (response.statusCode == 200) {
-        return response.data['invoice_number'];
-      } else {
-        print("Checkout Failed: ${response.data}");
-        return null;
-      }
+      return response.data['invoice_number'];
     } catch (e) {
-      print("API Error (checkout): $e");
       return null;
     }
   }
 
+  // History & Helper
   Future<List<TransactionModel>> getTransactionHistory({
     DateTime? startDate,
     DateTime? endDate,
   }) async {
     try {
       Map<String, dynamic> params = {};
-
       if (startDate != null && endDate != null) {
         params['start_date'] = startDate.toIso8601String().split('T')[0];
         params['end_date'] = endDate.toIso8601String().split('T')[0];
       }
-
       Response response = await _dio.get(
         '/transactions',
         queryParameters: params,
       );
 
       List listData = [];
-      if (response.data is List) {
+      if (response.data is List)
         listData = response.data;
-      } else if (response.data is Map && response.data['data'] is List) {
+      else if (response.data is Map && response.data['data'] is List)
         listData = response.data['data'];
-      }
 
       return listData.map((e) => TransactionModel.fromJson(e)).toList();
     } catch (e) {
-      print("API Error (History): $e");
       return [];
     }
   }
 
-  // ===========================================================================
-  // HELPER PRIVATE
-  // ===========================================================================
-
   List<Product> _parseProductList(dynamic responseData) {
     List<dynamic> listData = [];
-
-    if (responseData is List) {
+    if (responseData is List)
       listData = responseData;
-    } else if (responseData is Map && responseData['data'] != null) {
+    else if (responseData is Map && responseData['data'] != null)
       listData = responseData['data'];
-    }
-
     return listData.map((json) => Product.fromJson(json)).toList();
   }
 }

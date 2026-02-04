@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../config/app_theme.dart';
 
 class CustomButton extends StatelessWidget {
@@ -30,7 +31,14 @@ class CustomButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
           ),
         ),
-        onPressed: isLoading ? null : onPressed,
+        onPressed: isLoading
+            ? null
+            : () {
+                if (onPressed != null) {
+                  HapticFeedback.lightImpact();
+                  onPressed!();
+                }
+              },
         child: isLoading
             ? const SizedBox(
                 width: 24,

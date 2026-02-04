@@ -14,47 +14,57 @@ class CashierPage extends StatefulWidget {
   @override
   State<CashierPage> createState() => _CashierPageState();
 }
+
 class _CashierPageState extends State<CashierPage> {
-  
   @override
   void initState() {
     super.initState();
+    // Setup Controller saat halaman dibuka
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<CashierController>(context, listen: false).fetchProductList();
+      final ctrl = Provider.of<CashierController>(context, listen: false);
+      ctrl.fetchProductList();
+
+      // MENDENGARKAN PESAN DARI CONTROLLER (Pengganti context)
+      ctrl.onShowMessage = (message, color) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(message),
+            backgroundColor: color,
+            duration: const Duration(milliseconds: 1000),
+          ),
+        );
+      };
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (_) => CashierController()..initPrinter(),
+    return ChangeNotifierProvider.value(
+      value: Provider.of<CashierController>(
+        context,
+      ), // Gunakan controller global
       child: Scaffold(
         backgroundColor: AppTheme.backgroundColor,
         appBar: AppBar(
           title: const Text("Kasir Toko"),
           actions: [
             Builder(
-              builder: (ctx) {
-                return IconButton(
-                  icon: const Icon(Icons.search),
-                  onPressed: () => _showSearchSheet(ctx),
-                );
-              },
+              builder: (ctx) => IconButton(
+                icon: const Icon(Icons.search),
+                onPressed: () => _showSearchSheet(ctx),
+              ),
             ),
           ],
         ),
         body: Column(
           children: [
-            // 1. Status Printer Header
             const _PrinterStatusHeader(),
-
-            // 2. List Keranjang (Consumer CartProvider)
             Expanded(
               child: Consumer<CartProvider>(
                 builder: (context, cart, _) {
-                  if (cart.items.isEmpty) {
-                    return _EmptyCartView();
-                  }
+                  if (cart.items.isEmpty) return _EmptyCartView();
                   return ListView.builder(
                     padding: const EdgeInsets.all(15),
                     itemCount: cart.items.length,
@@ -63,15 +73,13 @@ class _CashierPageState extends State<CashierPage> {
                 },
               ),
             ),
-         const _CheckoutPanel(),
+            const _CheckoutPanel(),
           ],
         ),
         floatingActionButton: Consumer2<CashierController, CartProvider>(
           builder: (context, cashierCtrl, cart, _) {
             return Padding(
-              padding: const EdgeInsets.only(
-                bottom: 220,
-              ),
+              padding: const EdgeInsets.only(bottom: 220),
               child: FloatingActionButton(
                 backgroundColor: AppTheme.secondaryColor,
                 child: const Icon(
@@ -90,18 +98,14 @@ class _CashierPageState extends State<CashierPage> {
 
   void _showSearchSheet(BuildContext context) {
     final myController = Provider.of<CashierController>(context, listen: false);
-
     showModalBottomSheet(
       context: context,
-      isScrollControlled:
-          true, 
-      backgroundColor: Colors.transparent, 
-      builder: (ctx) {
-        return ChangeNotifierProvider.value(
-          value: myController,
-          child: const SearchProductSheet(),
-        );
-      },
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => ChangeNotifierProvider.value(
+        value: myController,
+        child: const SearchProductSheet(),
+      ),
     );
   }
 }
@@ -111,6 +115,7 @@ void _openScanner(
   CashierController cashierCtrl,
   CartProvider cart,
 ) {
+  bool isScanned = false;
   Navigator.push(
     context,
     MaterialPageRoute(
@@ -118,18 +123,18 @@ void _openScanner(
         appBar: AppBar(
           title: const Text("Scan Barcode"),
           backgroundColor: Colors.black,
-          foregroundColor: Colors.white,
         ),
         body: MobileScanner(
           onDetect: (capture) {
             final barcodes = capture.barcodes;
-            if (barcodes.isNotEmpty && barcodes.first.rawValue != null) {
-              cashierCtrl.handleScannedCode(
-                barcodes.first.rawValue!,
-                cart,
-                context,
-              );
-              Navigator.pop(context); // Tutup scanner setelah scan
+            ;
+            if (!isScanned &&
+                barcodes.isNotEmpty &&
+                barcodes.first.rawValue != null) {
+              isScanned = true;
+              final code = barcodes.first.rawValue!;
+              cashierCtrl.handleScannedCode(code, cart);
+              Navigator.pop(context);
             }
           },
         ),
@@ -242,7 +247,6 @@ class _CheckoutPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Kita butuh akses ke Cart dan Cashier Controller
     return Consumer2<CartProvider, CashierController>(
       builder: (context, cart, cashierCtrl, _) {
         return Container(
@@ -261,7 +265,6 @@ class _CheckoutPanel extends StatelessWidget {
           child: SafeArea(
             child: Column(
               children: [
-                // Checkbox Struk
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
@@ -278,8 +281,6 @@ class _CheckoutPanel extends StatelessWidget {
                   activeColor: AppTheme.primaryColor,
                   onChanged: cashierCtrl.toggleStrukOption,
                 ),
-
-                // Total Amount
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -298,8 +299,6 @@ class _CheckoutPanel extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 15),
-
-                // Tombol Bayar
                 SizedBox(
                   width: double.infinity,
                   height: 50,
@@ -307,21 +306,165 @@ class _CheckoutPanel extends StatelessWidget {
                     onPressed: cart.items.isEmpty
                         ? null
                         : () async {
-                            // Konfirmasi Dialog dulu
-                            bool confirm = await _showConfirmDialog(
-                              context,
-                              cart.totalAmount,
-                            );
+                            bool confirm =
+                                await showDialog(
+                                  context: context,
+                                  builder: (_) => AlertDialog(
+                                    title: const Text("Konfirmasi Bayar"),
+                                    content: Text(
+                                      "Total: ${CurrencyFormat.convertToIdr(cart.totalAmount, 0)}",
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.pop(context, false),
+                                        child: const Text("Batal"),
+                                      ),
+                                      ElevatedButton(
+                                        onPressed: () =>
+                                            Navigator.pop(context, true),
+                                        child: const Text("BAYAR"),
+                                      ),
+                                    ],
+                                  ),
+                                ) ??
+                                false;
+
                             if (confirm) {
-                              // Proses Checkout via Controller
-                              bool success = await cashierCtrl.processCheckout(
-                                context,
-                                cart,
-                              );
-                              if (success && context.mounted) {
-                                _showSuccessDialog(
-                                  context,
-                                  cashierCtrl.withStruk,
+                              final itemsBackup = List.from(cart.items);
+                              final totalBackup = cart.totalAmount;
+                              final waktuBackup = DateTime.now();
+                              String? invoice = await cashierCtrl
+                                  .processCheckout(cart);
+
+                              if (invoice != null && context.mounted) {
+                                showDialog(
+                                  context: context,
+                                  barrierDismissible:
+                                      false, // User wajib tekan tutup
+                                  builder: (_) => AlertDialog(
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(15),
+                                    ),
+                                    title: Column(
+                                      children: [
+                                        const Icon(
+                                          Icons.check_circle,
+                                          color: Colors.green,
+                                          size: 50,
+                                        ),
+                                        const SizedBox(height: 10),
+                                        const Text(
+                                          "Transaksi Berhasil!",
+                                          style: TextStyle(
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        Text(
+                                          "No: $invoice",
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.grey,
+                                          ),
+                                        ),
+                                        Text(
+                                          "Jam: ${waktuBackup.hour}:${waktuBackup.minute}",
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.grey,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    content: SizedBox(
+                                      width: double.maxFinite,
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Divider(),
+                                          // List Barang (Pakai data backup)
+                                          Flexible(
+                                            child: ListView.builder(
+                                              shrinkWrap: true,
+                                              itemCount: itemsBackup.length,
+                                              itemBuilder: (ctx, i) {
+                                                final item = itemsBackup[i];
+                                                return Padding(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        vertical: 4,
+                                                      ),
+                                                  child: Row(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .spaceBetween,
+                                                    children: [
+                                                      Expanded(
+                                                        child: Text(
+                                                          "${item.product.name} x${item.qty}",
+                                                          style:
+                                                              const TextStyle(
+                                                                fontSize: 13,
+                                                              ),
+                                                        ),
+                                                      ),
+                                                      Text(
+                                                        CurrencyFormat.convertToIdr(
+                                                          item.product.price *
+                                                              item.qty,
+                                                          0,
+                                                        ),
+                                                        style: const TextStyle(
+                                                          fontSize: 13,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                          ),
+                                          const Divider(),
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              const Text(
+                                                "TOTAL",
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                              Text(
+                                                CurrencyFormat.convertToIdr(
+                                                  totalBackup,
+                                                  0,
+                                                ),
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.bold,
+                                                  fontSize: 16,
+                                                  color: Colors.green,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    actions: [
+                                      SizedBox(
+                                        width: double.infinity,
+                                        child: ElevatedButton(
+                                          onPressed: () =>
+                                              Navigator.pop(context),
+                                          child: const Text("TUTUP"),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 );
                               }
                             }
@@ -336,48 +479,48 @@ class _CheckoutPanel extends StatelessWidget {
       },
     );
   }
+}
 
-  Future<bool> _showConfirmDialog(BuildContext context, int total) async {
-    return await showDialog(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: const Text("Konfirmasi Bayar"),
-            content: Text(
-              "Total tagihan: ${CurrencyFormat.convertToIdr(total, 0)}",
+Future<bool> _showConfirmDialog(BuildContext context, int total) async {
+  return await showDialog(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text("Konfirmasi Bayar"),
+          content: Text(
+            "Total tagihan: ${CurrencyFormat.convertToIdr(total, 0)}",
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text("Batal"),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text("Batal"),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text("BAYAR"),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-  }
-
-  void _showSuccessDialog(BuildContext context, bool printed) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        icon: const Icon(Icons.check_circle, color: Colors.green, size: 50),
-        title: const Text("Transaksi Sukses!"),
-        content: Text(
-          printed ? "Struk sedang dicetak." : "Data tersimpan ke server.",
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text("BAYAR"),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text("OK"),
-          ),
-        ],
+      ) ??
+      false;
+}
+
+void _showSuccessDialog(BuildContext context, bool printed) {
+  showDialog(
+    context: context,
+    builder: (_) => AlertDialog(
+      icon: const Icon(Icons.check_circle, color: Colors.green, size: 50),
+      title: const Text("Transaksi Sukses!"),
+      content: Text(
+        printed ? "Struk sedang dicetak." : "Data tersimpan ke server.",
       ),
-    );
-  }
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text("OK"),
+        ),
+      ],
+    ),
+  );
 }
 
 class _CartItemTile extends StatelessWidget {

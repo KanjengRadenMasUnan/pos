@@ -79,12 +79,18 @@ class AppTheme {
         labelStyle: const TextStyle(color: Colors.grey),
       ),
 
-      // Gaya Kartu (Card)
       cardTheme: CardThemeData(
         color: Colors.white,
         elevation: 2,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.only(bottom: 12),
+      ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android:
+              ZoomPageTransitionsBuilder(), // Efek Zoom modern
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        },
       ),
     );
   }

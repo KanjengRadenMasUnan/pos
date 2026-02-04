@@ -2,7 +2,7 @@ class AppConstants {
   static const List<String> categories = [
     "Umum",
     "Kabel Data",
-    "PowerBank",
+    "Powerbank",
     "Memory",
     "Charger Set",
     "Batok",
@@ -12,7 +12,6 @@ class AppConstants {
     "Tempered Glass",
   ];
 
-  // Konstanta lain
   static const String currencySymbol = "Rp ";
   static const String defaultProductCodePrefix = "BRG-";
 }

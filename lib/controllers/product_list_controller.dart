@@ -1,61 +1,102 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'; // Untuk HapticFeedback
 import '../services/api_service.dart';
 import '../models/product_model.dart';
-import '../utils/currency_format.dart'; // Pastikan utils ada
 
 class ProductListController extends ChangeNotifier {
   final ApiService _api = ApiService();
 
-  List<Product> _allProducts = []; // Data mentah dari API
-  List<Product> filteredProducts = []; // Data yang ditampilkan di UI
+  late TextEditingController nameEditCtrl;
+  late TextEditingController priceEditCtrl;
+  late TextEditingController stockEditCtrl;
+  String selectedEditCategory = "Umum";
 
+  List<Product> _allProducts = [];
+  List<Product> filteredProducts = [];
   bool isLoading = true;
   bool isAscending = true;
   String searchQuery = "";
   String selectedCategory = "Semua";
 
-  // List Kategori untuk Filter
-  final List<String> filterCategories = [
-    "Umum",
-    "Kabel Data",
-    "PowerBank",
-    "Memory",
-    "Charger Set",
-    "Batok",
-    "Headset / Tws",
-    "Softcase / Casing",
-    "Kartu Perdana",
-    "Tempered Glass",
-  ];
-
-  // List Kategori untuk Edit (Tanpa 'Semua')
+  // List Categories
   final List<String> editCategories = [
     "Umum",
     "Kabel Data",
-    "PowerBank",
+    "Powerbank",
     "Memory",
-    "Charger Set",
+    "Charger",
     "Batok",
-    "Headset / Tws",
-    "Softcase / Casing",
+    "Headset",
+    "Casing",
     "Kartu Perdana",
     "Tempered Glass",
+    "Voucher",
+    "Service",
   ];
-
-  // --- Logic ---
+  final List<String> filterCategories = [
+    "Semua",
+    "Umum",
+    "Kabel Data",
+    "Powerbank",
+    "Memory",
+    "Charger",
+    "Batok",
+    "Headset",
+    "Casing",
+    "Kartu Perdana",
+    "Tempered Glass",
+    "Voucher",
+    "Service",
+  ];
 
   void loadProducts() async {
     isLoading = true;
     notifyListeners();
-
     _allProducts = await _api.getAllProducts();
-
-    // Reset filter saat load ulang
     _runFilter();
-
     isLoading = false;
     notifyListeners();
+  }
+
+  // LOGIC EDIT
+  void prepareEdit(Product product) {
+    nameEditCtrl = TextEditingController(text: product.name);
+    priceEditCtrl = TextEditingController(text: product.price.toString());
+    stockEditCtrl = TextEditingController(text: product.stock.toString());
+
+    String incoming = product.category.trim().toLowerCase();
+
+    try {
+      selectedEditCategory = editCategories.firstWhere(
+        (c) =>
+            c.toLowerCase() == incoming || incoming.contains(c.toLowerCase()),
+      );
+    } catch (_) {
+      selectedEditCategory = "Umum";
+    }
+  }
+
+  Future<bool> saveEdit(int id) async {
+    try {
+      int price = int.parse(priceEditCtrl.text.replaceAll('.', ''));
+      int stock = int.parse(stockEditCtrl.text.replaceAll('.', ''));
+      bool success = await _api.updateProduct(
+        id,
+        nameEditCtrl.text,
+        price,
+        stock,
+        selectedEditCategory,
+      );
+      if (success) loadProducts();
+      return success;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  void disposeEditControllers() {
+    nameEditCtrl.dispose();
+    priceEditCtrl.dispose();
+    stockEditCtrl.dispose();
   }
 
   void setSearch(String query) {
@@ -74,43 +115,32 @@ class ProductListController extends ChangeNotifier {
   }
 
   void _runFilter() {
-    // 1. Filter
     filteredProducts = _allProducts.where((p) {
       bool matchName = p.name.toLowerCase().contains(searchQuery.toLowerCase());
-      bool matchCategory =
-          selectedCategory == "Semua" || p.category == selectedCategory;
+      bool matchCategory = true;
+
+      if (selectedCategory != "Semua") {
+        // Logika "Mirip" (Contains) agar data lama "Headset / Tws" tetap muncul di filter "Headset"
+        matchCategory = p.category.toLowerCase().contains(
+          selectedCategory.toLowerCase(),
+        );
+      }
+
       return matchName && matchCategory;
     }).toList();
 
-    filteredProducts.sort((a, b) {
-      return isAscending
+    filteredProducts.sort(
+      (a, b) => isAscending
           ? a.name.toLowerCase().compareTo(b.name.toLowerCase())
-          : b.name.toLowerCase().compareTo(a.name.toLowerCase());
-    });
+          : b.name.toLowerCase().compareTo(a.name.toLowerCase()),
+    );
 
     notifyListeners();
   }
 
-  Future<bool> updateProduct(
-    int id,
-    String name,
-    int price,
-    int stock,
-    String category,
-  ) async {
-    bool success = await _api.updateProduct(id, name, price, stock, category);
-    if (success) {
-      loadProducts();
-    }
-    return success;
-  }
-
   Future<bool> deleteProduct(int id) async {
-    HapticFeedback.lightImpact(); // Efek getar
     bool success = await _api.deleteProduct(id);
-    if (success) {
-      loadProducts();
-    }
+    if (success) loadProducts();
     return success;
   }
 }
