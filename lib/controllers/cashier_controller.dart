@@ -36,12 +36,17 @@ class CashierController extends ChangeNotifier {
 
   void searchProducts(String query) {
     if (query.isEmpty) {
-      _searchResults = _allProducts;
+      _searchResults = [];
     } else {
       _searchResults = _allProducts.where((product) {
         return product.name.toLowerCase().contains(query.toLowerCase());
       }).toList();
     }
+    notifyListeners();
+  }
+
+  void clearSearch() {
+    _searchResults = [];
     notifyListeners();
   }
 

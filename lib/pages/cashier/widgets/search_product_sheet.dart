@@ -18,9 +18,8 @@ class _SearchProductSheetState extends State<SearchProductSheet> {
   @override
   void initState() {
     super.initState();
-    // Reset pencarian saat dibuka
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<CashierController>(context, listen: false).searchProducts("");
+      Provider.of<CashierController>(context, listen: false).clearSearch();
     });
   }
 
@@ -82,11 +81,30 @@ class _SearchProductSheetState extends State<SearchProductSheet> {
               ),
               const SizedBox(height: 10),
 
-              // 3. Result List
               Expanded(
                 child: Consumer2<CashierController, CartProvider>(
                   builder: (context, cashierCtrl, cart, _) {
                     final results = cashierCtrl.searchResults;
+
+                    if (_searchCtrl.text.isEmpty) {
+                      return Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.keyboard,
+                              size: 50,
+                              color: Colors.grey[300],
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              "Ketik nama barang untuk mencari",
+                              style: TextStyle(color: Colors.grey[500]),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
 
                     if (results.isEmpty) {
                       return Center(

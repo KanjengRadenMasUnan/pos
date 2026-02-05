@@ -12,8 +12,8 @@ class AddProductController extends ChangeNotifier {
   final TextEditingController codeController = TextEditingController();
 
   bool isLoading = false;
-  String? scannedBarcode;
-
+  String? get scannedBarcode =>
+      codeController.text.trim().isEmpty ? null : codeController.text.trim();
   String selectedCategory = "Umum";
 
   final List<String> categories = [
@@ -58,9 +58,6 @@ class AddProductController extends ChangeNotifier {
           ? 0
           : int.parse(stockController.text.replaceAll('.', ''));
 
-      // --- PERBAIKAN 3: Kirim isi codeController ---
-      // Jika kosong (""), kirim null agar PHP membuatkan kode otomatis (BRG-...)
-      // Jika terisi ("899..."), kirim isinya agar PHP memakai barcode itu.
       String? kodeKirim = codeController.text.trim().isEmpty
           ? null
           : codeController.text.trim();
@@ -100,7 +97,6 @@ class AddProductController extends ChangeNotifier {
     stockController.text = product.stock.toString();
     codeController.text = product.code;
 
-    // Cari kategori yang cocok (Abaikan huruf besar/kecil & spasi)
     String incoming = product.category.trim().toLowerCase();
     try {
       selectedCategory = categories.firstWhere(
@@ -122,7 +118,7 @@ class AddProductController extends ChangeNotifier {
   }
 
   void resetScan() {
-    scannedBarcode = null;
+    codeController.clear();
     notifyListeners();
   }
 
@@ -131,7 +127,7 @@ class AddProductController extends ChangeNotifier {
     priceController.clear();
     stockController.clear();
     codeController.clear();
-    scannedBarcode = null;
+    codeController.clear();
     selectedCategory = "Umum";
     notifyListeners();
   }

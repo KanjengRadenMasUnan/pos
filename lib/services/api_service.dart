@@ -33,6 +33,17 @@ class ApiService {
     return e.toString();
   }
 
+  Future<bool> checkServerStatus() async {
+    try {
+      final response = await _dio
+          .get('/products')
+          .timeout(const Duration(seconds: 5));
+      return response.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> wakeUpServer() async {
     try {
       await _dio.get(
@@ -132,9 +143,11 @@ class ApiService {
 
   Future<bool> deleteProduct(int id) async {
     try {
-      await _dio.delete('/products/$id');
-      return true;
+      // Pastikan URL-nya benar, misal: /products/12
+      final response = await _dio.delete('/products/$id');
+      return response.statusCode == 200 || response.statusCode == 204;
     } catch (e) {
+      print("API Error: $e");
       return false;
     }
   }

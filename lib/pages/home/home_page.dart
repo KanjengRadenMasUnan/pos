@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import '../../config/app_theme.dart';
 import '../../config/app_config.dart';
 import '../product/add_product_page.dart';
+import '../../controllers/server_status_controller.dart';
+import 'package:provider/provider.dart';
 import '../product/product_list_page.dart';
 import '../cashier/cashier_page.dart';
 import '../printing/bulk_print_page.dart';
@@ -38,6 +40,50 @@ class _HomePageState extends State<HomePage> {
         ),
         elevation: 0,
         actions: [
+          Consumer<ServerStatusController>(
+            builder: (context, server, _) {
+              Color statusColor;
+              String tooltip;
+
+              switch (server.status) {
+                case ServerStatus.online:
+                  statusColor = const Color.fromARGB(255, 0, 255, 8);
+                  tooltip = "Server Terhubung";
+                  break;
+                case ServerStatus.sleeping:
+                  statusColor = const Color.fromARGB(255, 0, 0, 0);
+                  tooltip = "Server Tertidur (Menunggu Bangun...)";
+                  break;
+                case ServerStatus.checking:
+                  statusColor = Colors.grey;
+                  tooltip = "Mengecek Koneksi...";
+                  break;
+              }
+
+              return Tooltip(
+                message: tooltip,
+                child: Container(
+                  width: 12,
+                  height: 12,
+                  margin: const EdgeInsets.symmetric(vertical: 20),
+                  decoration: BoxDecoration(
+                    color: statusColor,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      if (server.status == ServerStatus.online)
+                        BoxShadow(
+                          color: Colors.green.withOpacity(0.4),
+                          blurRadius: 7,
+                          spreadRadius: 2,
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(width: 10), // Spasi antar icon
+
           IconButton(
             icon: const Icon(Icons.logout_rounded),
             tooltip: "Keluar Aplikasi",

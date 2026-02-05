@@ -6,6 +6,7 @@ import 'controllers/cashier_controller.dart';
 import 'pages/home/home_page.dart';
 import 'services/api_service.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'controllers/server_status_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,6 +16,7 @@ Future<void> main() async {
     MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => CartProvider()),
+        ChangeNotifierProvider(create: (_) => ServerStatusController()),
         ChangeNotifierProvider(create: (_) => CashierController()),
       ],
       child: const MyApp(),

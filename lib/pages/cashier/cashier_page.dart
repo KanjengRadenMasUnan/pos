@@ -6,6 +6,7 @@ import '../../providers/cart_provider.dart';
 import '../../models/cart_item_model.dart';
 import '../../utils/currency_format.dart';
 import '../../config/app_theme.dart';
+import 'package:flutter_slidable/flutter_slidable.dart';
 import 'widgets/search_product_sheet.dart';
 
 class CashierPage extends StatefulWidget {
@@ -530,66 +531,140 @@ class _CartItemTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cart = Provider.of<CartProvider>(context, listen: false);
-    return Dismissible(
-      key: Key(item.product.id.toString()),
-      direction: DismissDirection.endToStart,
-      background: Container(
-        color: Colors.red[100],
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 20),
-        child: const Icon(Icons.delete, color: Colors.red),
-      ),
-      onDismissed: (_) {
-        cart.removeOrDecrement(item.product);
-      },
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.product.name,
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      CurrencyFormat.convertToIdr(item.product.price, 0),
-                      style: TextStyle(color: Colors.grey[600]),
-                    ),
-                  ],
-                ),
-              ),
-              Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(
-                      Icons.remove_circle_outline,
-                      color: Colors.red,
-                    ),
-                    onPressed: () => cart.removeOrDecrement(item.product),
-                  ),
-                  Text(
-                    "${item.qty}",
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.add_circle_outline,
-                      color: Colors.green,
-                    ),
-                    onPressed: () => cart.addToCart(item.product),
-                  ),
-                ],
+
+    // Ganti Dismissible dengan Slidable untuk efek geser yang lebih keren
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Slidable(
+        key: ValueKey(item.product.id),
+
+        // Aksi Geser dari Kanan (Hapus)
+        endActionPane: ActionPane(
+          motion: const ScrollMotion(),
+          dismissible: DismissiblePane(
+            onDismissed: () {
+              cart.removeItem(item.product.id);
+            },
+          ),
+          children: [
+            SlidableAction(
+              onPressed: (context) {
+                cart.removeItem(item.product.id);
+              },
+              backgroundColor: const Color(0xFFFE4A49),
+              foregroundColor: Colors.white,
+              icon: Icons.delete,
+              label: 'Hapus',
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ],
+        ),
+
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.grey.withOpacity(0.08),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
               ),
             ],
+            border: Border.all(color: Colors.grey.shade100),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.product.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        // Hitung total per item (Harga x Qty)
+                        CurrencyFormat.convertToIdr(
+                          item.product.price * item.qty,
+                          0,
+                        ),
+                        style: TextStyle(
+                          color: AppTheme.primaryColor,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                      Text(
+                        "@ ${CurrencyFormat.convertToIdr(item.product.price, 0)}",
+                        style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Tombol +/- Qty
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.grey[50],
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.grey.shade200),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _buildQtyBtn(
+                        icon: Icons.remove,
+                        color: Colors.red,
+                        onTap: () => cart.removeOrDecrement(item.product),
+                      ),
+                      Container(
+                        constraints: const BoxConstraints(minWidth: 30),
+                        alignment: Alignment.center,
+                        child: Text(
+                          "${item.qty}",
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                      ),
+                      _buildQtyBtn(
+                        icon: Icons.add,
+                        color: Colors.green,
+                        onTap: () => cart.addToCart(item.product),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+
+  // Widget kecil untuk tombol +/-
+  Widget _buildQtyBtn({
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.all(8.0),
+        child: Icon(icon, size: 20, color: color),
       ),
     );
   }

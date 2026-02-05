@@ -176,7 +176,6 @@ class AddProductPage extends StatelessWidget {
     );
   }
 
-  // === TAMPILAN SCANNER BARU (TANPA INPUT MANUAL) ===
   Widget _buildScannerSection(
     BuildContext context,
     AddProductController controller,
@@ -185,7 +184,6 @@ class AddProductPage extends StatelessWidget {
 
     return InkWell(
       onTap: () {
-        // Navigasi ke Scanner
         Navigator.push(
           context,
           MaterialPageRoute(
@@ -201,20 +199,19 @@ class AddProductPage extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 20),
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
         decoration: BoxDecoration(
-          // Warna Background: Hijau lembut jika ada data, Abu lembut jika kosong
-          color: hasCode ? Colors.green.shade50 : Colors.grey.shade50,
+          color: hasCode
+              ? Colors.green.shade50.withOpacity(0.5)
+              : Colors.grey.shade50,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            // Warna Garis: Hijau tebal jika ada data, Abu putus-putus jika kosong
-            color: hasCode ? Colors.green.shade600 : Colors.grey.shade400,
-            width: hasCode ? 2 : 1.5,
+            color: hasCode ? Colors.green.shade400 : Colors.grey.shade300,
+            width: 1.5,
           ),
         ),
         child: Row(
           children: [
-            // 1. IKON BESAR
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
@@ -223,64 +220,73 @@ class AddProductPage extends StatelessWidget {
               ),
               child: Icon(
                 hasCode ? Icons.qr_code_2 : Icons.qr_code_scanner_rounded,
-                size: 32,
-                color: hasCode ? Colors.green.shade700 : Colors.grey.shade700,
+                size: 24,
+                color: hasCode ? Colors.green.shade700 : Colors.grey.shade600,
               ),
             ),
-
             const SizedBox(width: 15),
-
-            // 2. TEKS KETERANGAN
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    hasCode ? "Barcode Terdeteksi" : "Scan Barcode Produk",
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      color: hasCode ? Colors.green.shade800 : Colors.black87,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    hasCode
-                        ? controller
-                              .scannedBarcode! // Tampilkan Kode Hasil Scan
-                        : "Klik kotak ini untuk mulai scan kamera",
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: hasCode ? Colors.black87 : Colors.grey.shade600,
-                      fontWeight: hasCode ? FontWeight.bold : FontWeight.normal,
-                    ),
-                  ),
-                  if (!hasCode) ...[
-                    const SizedBox(height: 2),
+                  if (hasCode) ...[
                     Text(
-                      "(Atau biarkan kosong untuk Auto-ID)",
+                      "Barcode Terdeteksi",
                       style: TextStyle(
                         fontSize: 11,
-                        color: Colors.grey.shade500,
-                        fontStyle: FontStyle.italic,
+                        color: Colors.green.shade800,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    // Tampilan Chip Kode
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: Colors.green.shade200),
+                      ),
+                      child: Text(
+                        controller.scannedBarcode!,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                    ),
+                  ] else ...[
+                    const Text(
+                      "Scan Barcode",
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: Colors.black87,
+                      ),
+                    ),
+                    Text(
+                      "Tap untuk scan kamera",
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade600,
                       ),
                     ),
                   ],
                 ],
               ),
             ),
-
-            // 3. TOMBOL HAPUS (Hanya muncul jika sudah scan)
             if (hasCode)
               IconButton(
-                onPressed: () {
-                  controller.resetScan();
-                },
-                icon: const Icon(Icons.close_rounded, color: Colors.red),
-                tooltip: "Hapus Barcode",
-              )
-            else
-              const Icon(Icons.chevron_right, color: Colors.grey),
+                onPressed: controller.resetScan,
+                icon: const Icon(Icons.close, size: 18),
+                color: Colors.red,
+                constraints: const BoxConstraints(),
+                padding: EdgeInsets.zero,
+              ),
           ],
         ),
       ),

@@ -8,7 +8,6 @@ class CartProvider with ChangeNotifier {
   List<CartItem> get items => _items;
 
   void addToCart(Product product) {
-    // Cek apakah barang sudah ada di keranjang
     int index = _items.indexWhere((i) => i.product.id == product.id);
     if (index != -1) {
       _items[index].qty++;
@@ -28,10 +27,33 @@ class CartProvider with ChangeNotifier {
 
     if (index != -1) {
       if (_items[index].qty > 1) {
-        // Kalau jumlahnya > 1, kurangi 1
         _items[index].qty--;
       } else {
-        // Kalau sisa 1 dan dikurangi, hapus dari list
+        _items.removeAt(index);
+      }
+      notifyListeners();
+    }
+  }
+
+  void removeItem(int productId) {
+    _items.removeWhere((item) => item.product.id == productId);
+    notifyListeners();
+  }
+
+  void addQuantity(int productId) {
+    int index = _items.indexWhere((item) => item.product.id == productId);
+    if (index != -1) {
+      _items[index].qty++;
+      notifyListeners();
+    }
+  }
+
+  void decreaseQuantity(int productId) {
+    int index = _items.indexWhere((item) => item.product.id == productId);
+    if (index != -1) {
+      if (_items[index].qty > 1) {
+        _items[index].qty--;
+      } else {
         _items.removeAt(index);
       }
       notifyListeners();
