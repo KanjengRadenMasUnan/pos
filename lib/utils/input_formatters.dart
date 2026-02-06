@@ -2,31 +2,29 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 class ThousandsSeparatorInputFormatter extends TextInputFormatter {
-  static const separator = '.'; // Karakter pemisah ribuan
+  static const separator = '.';
 
   @override
   TextEditingValue formatEditUpdate(
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    // Jika input kosong, biarkan kosong
     if (newValue.text.isEmpty) {
       return newValue.copyWith(text: '');
     }
 
-    // Hapus karakter selain angka
-    String cleanText = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    final cleanText = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
+    final value = int.tryParse(cleanText) ?? 0;
 
-    // Parse ke integer
-    int value = int.tryParse(cleanText) ?? 0;
-
-    // Format ulang dengan titik
     final formatter = NumberFormat('#,###', 'id_ID');
-    String newText = formatter.format(value).replaceAll(',', separator);
+    final newText = formatter.format(value).replaceAll(',', separator);
 
-    return newValue.copyWith(
+    final diff = newText.length - oldValue.text.length;
+    final newOffset = (newValue.selection.end + diff).clamp(0, newText.length);
+
+    return TextEditingValue(
       text: newText,
-      selection: TextSelection.collapsed(offset: newText.length),
+      selection: TextSelection.collapsed(offset: newOffset),
     );
   }
 }

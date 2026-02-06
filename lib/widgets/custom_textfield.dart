@@ -7,6 +7,8 @@ class CustomTextField extends StatelessWidget {
   final TextInputType keyboardType;
   final List<TextInputFormatter>? inputFormatters;
   final bool isCurrency;
+  final bool readOnly;
+  final VoidCallback? onTap;
 
   const CustomTextField({
     super.key,
@@ -15,6 +17,8 @@ class CustomTextField extends StatelessWidget {
     this.keyboardType = TextInputType.text,
     this.inputFormatters,
     this.isCurrency = false,
+    this.readOnly = false,
+    this.onTap,
   });
 
   @override
@@ -26,7 +30,9 @@ class CustomTextField extends StatelessWidget {
         const SizedBox(height: 8),
         TextField(
           controller: controller,
+          readOnly: readOnly,
           keyboardType: keyboardType,
+          onTap: onTap,
           inputFormatters: inputFormatters,
           decoration: InputDecoration(
             hintText: isCurrency ? "0" : "Masukkan $label",

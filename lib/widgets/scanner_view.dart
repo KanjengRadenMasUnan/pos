@@ -41,11 +41,12 @@ class _ScannerViewState extends State<ScannerView> {
               final List<Barcode> barcodes = capture.barcodes;
               if (barcodes.isNotEmpty && barcodes.first.rawValue != null) {
                 setState(() => isDetected = true);
+                controller.stop();
                 widget.onDetect(barcodes.first.rawValue!);
+                Navigator.pop(context);
               }
             },
           ),
-          // Overlay Kotak Fokus
           Center(
             child: Container(
               width: 250,
@@ -56,7 +57,6 @@ class _ScannerViewState extends State<ScannerView> {
               ),
             ),
           ),
-          // Instruksi Teks
           Positioned(
             bottom: 50,
             left: 0,

@@ -5,14 +5,18 @@ import '../models/cart_item_model.dart';
 import '../models/transaction_model.dart';
 
 class ApiService {
+  static final ApiService _instance = ApiService._internal();
+  factory ApiService() => _instance;
+  ApiService._internal();
+
   late final Dio _dio;
 
-  ApiService() {
+  void init() {
     _dio = Dio(
       BaseOptions(
         baseUrl: Config.baseUrl,
-        connectTimeout: const Duration(seconds: 70),
-        receiveTimeout: const Duration(seconds: 70),
+        connectTimeout: const Duration(seconds: 60),
+        receiveTimeout: const Duration(seconds: 60),
         headers: {
           "Accept": "application/json",
           "Content-Type": "application/json",
@@ -21,23 +25,26 @@ class ApiService {
     );
   }
 
-  String _handleError(dynamic e) {
-    if (e is DioException) {
-      if (e.type == DioExceptionType.connectionTimeout)
-        return "Koneksi timeout. Cek internet.";
-      if (e.response != null) {
-        return "Server Error (${e.response?.statusCode}): ${e.response?.statusMessage}";
-      }
-      return "Gagal terhubung ke server.";
+  String _handleError(DioException e) {
+    switch (e.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.receiveTimeout:
+        return "Server tidak merespon (timeout)";
+      case DioExceptionType.connectionError:
+        return "Tidak ada koneksi internet";
+      case DioExceptionType.badResponse:
+        return e.response?.data?['message'] ??
+            "Server error (${e.response?.statusCode})";
+      default:
+        return "Terjadi kesalahan jaringan";
     }
-    return e.toString();
   }
 
   Future<bool> checkServerStatus() async {
     try {
       final response = await _dio
           .get('/products')
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 15));
       return response.statusCode == 200;
     } catch (_) {
       return false;
@@ -47,8 +54,8 @@ class ApiService {
   Future<void> wakeUpServer() async {
     try {
       await _dio.get(
-        '/',
-        options: Options(receiveTimeout: const Duration(seconds: 5)),
+        '/products',
+        options: Options(receiveTimeout: const Duration(seconds: 15)),
       );
     } catch (_) {}
   }
@@ -77,7 +84,7 @@ class ApiService {
       }
       return Product.fromJson(Map<String, dynamic>.from(body));
     } catch (e) {
-      throw Exception(_handleError(e));
+      throw Exception(_handleError(e as DioException));
     }
   }
 
@@ -86,8 +93,7 @@ class ApiService {
       Response response = await _dio.get('/products');
       return _parseProductList(response.data);
     } catch (e) {
-      print("API Error: $e");
-      return []; // Return list kosong agar UI tidak error
+      throw Exception(_handleError(e as DioException));
     }
   }
 

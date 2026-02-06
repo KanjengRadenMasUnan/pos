@@ -2,19 +2,39 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'add_product_page.dart';
+import '../../config/app_constants.dart';
 import '../../controllers/product_list_controller.dart';
 import '../../models/product_model.dart';
 import '../../utils/currency_format.dart';
 import '../../config/app_theme.dart';
 import '../../widgets/shimmer_loading.dart';
 
-class ProductListPage extends StatelessWidget {
+class ProductListPage extends StatefulWidget {
   const ProductListPage({super.key});
+  @override
+  State<ProductListPage> createState() => _ProductListPageState();
+}
+
+class _ProductListPageState extends State<ProductListPage> {
+  late ProductListController controller;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = ProductListController();
+    controller.fetchProducts();
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider(
-      create: (context) => ProductListController()..fetchProducts(),
+    return ChangeNotifierProvider.value(
+      value: controller,
       child: Scaffold(
         backgroundColor: Colors.grey[50],
         appBar: AppBar(
@@ -288,6 +308,22 @@ class ProductListPage extends StatelessWidget {
                 controller: ctrl.stockEditCtrl,
                 decoration: const InputDecoration(labelText: "Stok"),
                 keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: 12),
+
+              DropdownButtonFormField<String>(
+                value: ctrl.selectedEditCategory,
+                decoration: const InputDecoration(labelText: "Kategori"),
+                items: AppConstants.categories
+                    .map(
+                      (cat) => DropdownMenuItem(value: cat, child: Text(cat)),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value != null) {
+                    ctrl.selectedEditCategory = value;
+                  }
+                },
               ),
             ],
           ),

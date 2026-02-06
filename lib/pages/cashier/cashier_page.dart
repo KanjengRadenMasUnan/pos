@@ -20,12 +20,10 @@ class _CashierPageState extends State<CashierPage> {
   @override
   void initState() {
     super.initState();
-    // Setup Controller saat halaman dibuka
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final ctrl = Provider.of<CashierController>(context, listen: false);
       ctrl.fetchProductList();
 
-      // MENDENGARKAN PESAN DARI CONTROLLER (Pengganti context)
       ctrl.onShowMessage = (message, color) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -41,58 +39,60 @@ class _CashierPageState extends State<CashierPage> {
   }
 
   @override
+  void dispose() {
+    final ctrl = Provider.of<CashierController>(context, listen: false);
+    ctrl.onShowMessage = null;
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider.value(
-      value: Provider.of<CashierController>(
-        context,
-      ), // Gunakan controller global
-      child: Scaffold(
-        backgroundColor: AppTheme.backgroundColor,
-        appBar: AppBar(
-          title: const Text("Kasir Toko"),
-          actions: [
-            Builder(
-              builder: (ctx) => IconButton(
-                icon: const Icon(Icons.search),
-                onPressed: () => _showSearchSheet(ctx),
-              ),
+    return Scaffold(
+      backgroundColor: AppTheme.backgroundColor,
+      appBar: AppBar(
+        title: const Text("Kasir Toko"),
+        actions: [
+          Builder(
+            builder: (ctx) => IconButton(
+              icon: const Icon(Icons.search),
+              onPressed: () => _showSearchSheet(ctx),
             ),
-          ],
-        ),
-        body: Column(
-          children: [
-            const _PrinterStatusHeader(),
-            Expanded(
-              child: Consumer<CartProvider>(
-                builder: (context, cart, _) {
-                  if (cart.items.isEmpty) return _EmptyCartView();
-                  return ListView.builder(
-                    padding: const EdgeInsets.all(15),
-                    itemCount: cart.items.length,
-                    itemBuilder: (ctx, i) => _CartItemTile(item: cart.items[i]),
-                  );
-                },
-              ),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          const _PrinterStatusHeader(),
+          Expanded(
+            child: Consumer<CartProvider>(
+              builder: (context, cart, _) {
+                if (cart.items.isEmpty) return _EmptyCartView();
+                return ListView.builder(
+                  padding: const EdgeInsets.all(15),
+                  itemCount: cart.items.length,
+                  itemBuilder: (ctx, i) => _CartItemTile(item: cart.items[i]),
+                );
+              },
             ),
-            const _CheckoutPanel(),
-          ],
-        ),
-        floatingActionButton: Consumer2<CashierController, CartProvider>(
-          builder: (context, cashierCtrl, cart, _) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 220),
-              child: FloatingActionButton(
-                backgroundColor: AppTheme.secondaryColor,
-                child: const Icon(
-                  Icons.qr_code_scanner,
-                  color: Colors.white,
-                  size: 30,
-                ),
-                onPressed: () => _openScanner(context, cashierCtrl, cart),
+          ),
+          const _CheckoutPanel(),
+        ],
+      ),
+      floatingActionButton: Consumer2<CashierController, CartProvider>(
+        builder: (context, cashierCtrl, cart, _) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 220),
+            child: FloatingActionButton(
+              backgroundColor: AppTheme.secondaryColor,
+              child: const Icon(
+                Icons.qr_code_scanner,
+                color: Colors.white,
+                size: 30,
               ),
-            );
-          },
-        ),
+              onPressed: () => _openScanner(context, cashierCtrl, cart),
+            ),
+          );
+        },
       ),
     );
   }
@@ -116,7 +116,12 @@ void _openScanner(
   CashierController cashierCtrl,
   CartProvider cart,
 ) {
+  final scannerController = MobileScannerController(
+    detectionSpeed: DetectionSpeed.noDuplicates,
+  );
+
   bool isScanned = false;
+
   Navigator.push(
     context,
     MaterialPageRoute(
@@ -126,17 +131,18 @@ void _openScanner(
           backgroundColor: Colors.black,
         ),
         body: MobileScanner(
+          controller: scannerController,
           onDetect: (capture) {
-            final barcodes = capture.barcodes;
-            ;
-            if (!isScanned &&
-                barcodes.isNotEmpty &&
-                barcodes.first.rawValue != null) {
-              isScanned = true;
-              final code = barcodes.first.rawValue!;
-              cashierCtrl.handleScannedCode(code, cart);
-              Navigator.pop(context);
-            }
+            if (isScanned) return;
+
+            final barcode = capture.barcodes.first.rawValue;
+            if (barcode == null) return;
+
+            isScanned = true;
+            scannerController.stop();
+
+            cashierCtrl.handleScannedCode(barcode, cart);
+            Navigator.pop(context);
           },
         ),
       ),

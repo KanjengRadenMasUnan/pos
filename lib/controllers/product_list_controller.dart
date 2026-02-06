@@ -5,17 +5,14 @@ import '../models/product_model.dart';
 class ProductListController extends ChangeNotifier {
   final ApiService _api = ApiService();
 
-  // --- CONTROLLER FORM EDIT ---
   late TextEditingController nameEditCtrl;
   late TextEditingController priceEditCtrl;
   late TextEditingController stockEditCtrl;
   String selectedEditCategory = "Umum";
 
-  // --- DATA ---
   List<Product> _allProducts = []; // Data Master (Jangan diubah)
   List<Product> products = []; // <--- INI KUNCINYA (Harus 'products')
 
-  // --- STATE ---
   bool isLoading = true;
   String searchQuery = "";
   String selectedCategory = "Semua";
@@ -119,9 +116,8 @@ class ProductListController extends ChangeNotifier {
     try {
       bool success = await _api.deleteProduct(id);
       if (success) {
-        // Hapus dari data master agar UI langsung sinkron
         _allProducts.removeWhere((p) => p.id == id);
-        _runFilter(); // Jalankan ulang filter untuk update list 'products'
+        _runFilter();
         return true;
       }
       return false;
@@ -136,16 +132,12 @@ class ProductListController extends ChangeNotifier {
     priceEditCtrl = TextEditingController(text: product.price.toString());
     stockEditCtrl = TextEditingController(text: product.stock.toString());
 
-    // Cari kategori yang cocok
-    String incoming = product.category.trim().toLowerCase();
-    try {
-      selectedEditCategory = editCategories.firstWhere(
-        (c) =>
-            c.toLowerCase() == incoming || incoming.contains(c.toLowerCase()),
-      );
-    } catch (_) {
-      selectedEditCategory = "Umum";
-    }
+    String incoming = (product.category ?? "Umum").trim().toLowerCase();
+
+    selectedEditCategory = editCategories.firstWhere(
+      (c) => c.toLowerCase() == incoming,
+      orElse: () => "Umum",
+    );
   }
 
   Future<bool> saveEdit(int id) async {

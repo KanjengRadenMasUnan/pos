@@ -11,7 +11,8 @@ import 'controllers/server_status_controller.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load(fileName: ".env");
-  ApiService().wakeUpServer();
+  final api = ApiService()..init();
+  api.wakeUpServer();
   runApp(
     MultiProvider(
       providers: [

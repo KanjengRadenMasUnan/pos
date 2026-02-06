@@ -19,13 +19,16 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+  bool _permissionRequested = false;
+
   @override
   void initState() {
     super.initState();
-
-    // Panggil Request Permission setelah tampilan selesai dirender
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      PermissionHelper.requestAppPermissions(context);
+      if (mounted && !_permissionRequested) {
+        _permissionRequested = true;
+        PermissionHelper.requestAppPermissions(context);
+      }
     });
   }
 
@@ -40,12 +43,13 @@ class _HomePageState extends State<HomePage> {
         ),
         elevation: 0,
         actions: [
-          Consumer<ServerStatusController>(
-            builder: (context, server, _) {
+          Selector<ServerStatusController, ServerStatus>(
+            selector: (_, controller) => controller.status,
+            builder: (context, status, _) {
               Color statusColor;
               String tooltip;
 
-              switch (server.status) {
+              switch (status) {
                 case ServerStatus.online:
                   statusColor = const Color.fromARGB(255, 0, 255, 8);
                   tooltip = "Server Terhubung";
@@ -70,7 +74,7 @@ class _HomePageState extends State<HomePage> {
                     color: statusColor,
                     shape: BoxShape.circle,
                     boxShadow: [
-                      if (server.status == ServerStatus.online)
+                      if (status == ServerStatus.online)
                         BoxShadow(
                           color: Colors.green.withOpacity(0.4),
                           blurRadius: 7,
@@ -87,7 +91,11 @@ class _HomePageState extends State<HomePage> {
           IconButton(
             icon: const Icon(Icons.logout_rounded),
             tooltip: "Keluar Aplikasi",
-            onPressed: () => SystemNavigator.pop(),
+            onPressed: () {
+              if (Theme.of(context).platform == TargetPlatform.android) {
+                SystemNavigator.pop();
+              }
+            },
           ),
         ],
       ),

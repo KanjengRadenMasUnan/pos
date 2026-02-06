@@ -4,37 +4,37 @@ import 'package:intl/intl.dart';
 import '../models/cart_item_model.dart';
 
 class PrinterService {
-  // Cek Status Bluetooth HP
   Future<bool> checkConnection() async {
     return await PrintBluetoothThermal.bluetoothEnabled;
   }
 
-  // Ambil Device yang sudah Pairing
   Future<List<BluetoothInfo>> getPairedDevices() async {
     return await PrintBluetoothThermal.pairedBluetooths;
   }
 
-  // Konek ke Printer
   Future<bool> connect(String macAddress) async {
-    bool already = await PrintBluetoothThermal.connectionStatus;
-    if (already) return true;
-    return await PrintBluetoothThermal.connect(macPrinterAddress: macAddress);
+    try {
+      if (await PrintBluetoothThermal.connectionStatus) return true;
+      return await PrintBluetoothThermal.connect(macPrinterAddress: macAddress);
+    } catch (_) {
+      return false;
+    }
   }
 
-  // Fungsi Cetak Struk
   Future<void> printStruk(
     String invoice,
     List<CartItem> items,
     int total,
   ) async {
     bool isConnected = await PrintBluetoothThermal.connectionStatus;
-    if (!isConnected) return;
+    if (!isConnected) {
+      throw Exception("Printer belum terhubung");
+    }
 
     List<int> bytes = await _generateTicket(invoice, items, total);
     await PrintBluetoothThermal.writeBytes(bytes);
   }
 
-  // Desain Struk (Internal)
   Future<List<int>> _generateTicket(
     String invoice,
     List<CartItem> items,

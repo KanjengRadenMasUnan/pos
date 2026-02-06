@@ -6,7 +6,6 @@ import '../models/product_model.dart';
 import 'security_service.dart';
 
 class PdfService {
-  // 1. Cetak Satuan (Kertas Roll) - Dialog UI
   Future<void> printWithDialog(BuildContext context, Product product) async {
     TextEditingController qtyController = TextEditingController(text: "1");
 
@@ -28,10 +27,10 @@ class PdfService {
             child: const Text("Batal"),
           ),
           ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(context);
               int qty = int.tryParse(qtyController.text) ?? 1;
-              _generatePdfRoll([product], qty);
+              await _generatePdfRoll([product], qty);
             },
             child: const Text("CETAK"),
           ),
@@ -40,7 +39,6 @@ class PdfService {
     );
   }
 
-  // 2. Cetak Massal (Kertas A4 - Grid)
   Future<void> printBulkLabels(List<Product> products) async {
     final doc = pw.Document();
 
@@ -70,7 +68,6 @@ class PdfService {
     );
   }
 
-  // Internal: Generator Kertas Roll
   Future<void> _generatePdfRoll(List<Product> products, int qty) async {
     final doc = pw.Document();
     doc.addPage(
@@ -95,7 +92,6 @@ class PdfService {
     );
   }
 
-  // Desain Stiker (Bisa Mini/Normal)
   pw.Widget _buildSticker(Product product, {required bool isMini}) {
     double size = isMini ? 40 : 60;
     double fontSize = isMini ? 7 : 9;

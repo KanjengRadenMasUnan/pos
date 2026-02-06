@@ -5,26 +5,23 @@ import 'package:device_info_plus/device_info_plus.dart';
 
 class PermissionHelper {
   static Future<void> requestAppPermissions(BuildContext context) async {
-    // Daftar izin yang mau diminta
-    List<Permission> permissions = [
-      Permission.camera, // Untuk Scan Barcode
-    ];
+    List<Permission> permissions = [Permission.camera];
 
-    // Cek versi Android. Jika Android 12 (API 31) ke atas, butuh izin Bluetooth khusus
     if (Platform.isAndroid) {
-      // Logika agar support Android lama dan baru
-      // Android 12+ butuh Scan & Connect. Android lama butuh Location untuk Bluetooth.
-      permissions.addAll([
-        Permission.bluetoothScan,
-        Permission.bluetoothConnect,
-        Permission.location,
-      ]);
+      final androidInfo = await DeviceInfoPlugin().androidInfo;
+
+      if (androidInfo.version.sdkInt >= 31) {
+        permissions.addAll([
+          Permission.bluetoothScan,
+          Permission.bluetoothConnect,
+        ]);
+      } else {
+        permissions.add(Permission.location);
+      }
     }
 
-    // MEMINTA IZIN SEKALIGUS
     Map<Permission, PermissionStatus> statuses = await permissions.request();
 
-    // Cek apakah ada yang ditolak permanen (User pernah klik "Don't ask again")
     bool isPermanentlyDenied = false;
 
     statuses.forEach((key, value) {
@@ -33,7 +30,6 @@ class PermissionHelper {
       }
     });
 
-    // Jika ditolak permanen, munculkan dialog paksa ke Setting
     if (isPermanentlyDenied && context.mounted) {
       _showOpenSettingsDialog(context);
     }
