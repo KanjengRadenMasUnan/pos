@@ -2,43 +2,46 @@ import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+
 import '../models/product_model.dart';
 import 'security_service.dart';
 
 class PdfService {
+  // Dialog Methods
   Future<void> printWithDialog(BuildContext context, Product product) async {
-    TextEditingController qtyController = TextEditingController(text: "1");
+    final qtyController = TextEditingController(text: '1');
 
-    showDialog(
+    await showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text("Cetak Label Satuan"),
+        title: const Text('Cetak Label Satuan'),
         content: TextField(
           controller: qtyController,
           keyboardType: TextInputType.number,
           decoration: const InputDecoration(
-            labelText: "Jumlah Stiker",
-            suffixText: "pcs",
+            labelText: 'Jumlah Stiker',
+            suffixText: 'pcs',
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text("Batal"),
+            child: const Text('Batal'),
           ),
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(context);
-              int qty = int.tryParse(qtyController.text) ?? 1;
+              final qty = int.tryParse(qtyController.text) ?? 1;
               await _generatePdfRoll([product], qty);
             },
-            child: const Text("CETAK"),
+            child: const Text('CETAK'),
           ),
         ],
       ),
     );
   }
 
+  // Bulk Printing Methods
   Future<void> printBulkLabels(List<Product> products) async {
     final doc = pw.Document();
 
@@ -54,7 +57,7 @@ class PdfService {
               crossAxisSpacing: 10,
               mainAxisSpacing: 10,
               children: products
-                  .map((p) => _buildSticker(p, isMini: true))
+                  .map((product) => _buildSticker(product, isMini: true))
                   .toList(),
             ),
           ];
@@ -68,8 +71,10 @@ class PdfService {
     );
   }
 
+  // PDF Generation Methods
   Future<void> _generatePdfRoll(List<Product> products, int qty) async {
     final doc = pw.Document();
+
     doc.addPage(
       pw.Page(
         pageFormat: PdfPageFormat.roll80,
@@ -86,42 +91,50 @@ class PdfService {
         },
       ),
     );
+
     await Printing.layoutPdf(
       onLayout: (format) => doc.save(),
       name: 'Label-Roll',
     );
   }
 
+  // Sticker Building Methods
   pw.Widget _buildSticker(Product product, {required bool isMini}) {
-    double size = isMini ? 40 : 60;
-    double fontSize = isMini ? 7 : 9;
+    const borderWidth = 0.5;
+    const borderRadius = 4.0;
+    const containerPadding = 4.0;
+    const spacingHeight = 2.0;
+
+    final size = isMini ? 40.0 : 60.0;
+    final fontSize = isMini ? 7.0 : 9.0;
+    final containerWidth = isMini ? null : 120.0;
 
     return pw.Container(
-      width: isMini ? null : 120,
-      padding: const pw.EdgeInsets.all(4),
+      width: containerWidth,
+      padding: const pw.EdgeInsets.all(containerPadding),
       decoration: pw.BoxDecoration(
-        border: pw.Border.all(color: PdfColors.grey, width: 0.5),
-        borderRadius: pw.BorderRadius.circular(4),
+        border: pw.Border.all(color: PdfColors.grey, width: borderWidth),
+        borderRadius: pw.BorderRadius.circular(borderRadius),
       ),
       child: pw.Column(
         mainAxisSize: pw.MainAxisSize.min,
         mainAxisAlignment: pw.MainAxisAlignment.center,
         children: [
           pw.Text(
-            "Nanda Cell",
+            'Nanda Cell',
             style: pw.TextStyle(
               fontSize: fontSize,
               fontWeight: pw.FontWeight.bold,
             ),
           ),
-          pw.SizedBox(height: 2),
+          pw.SizedBox(height: spacingHeight),
           pw.BarcodeWidget(
             barcode: pw.Barcode.qrCode(),
             data: SecurityService.encryptData(product.code),
             width: size,
             height: size,
           ),
-          pw.SizedBox(height: 2),
+          pw.SizedBox(height: spacingHeight),
           pw.Text(
             product.name,
             style: pw.TextStyle(fontSize: fontSize),

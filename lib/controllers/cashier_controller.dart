@@ -8,29 +8,35 @@ import '../models/product_model.dart';
 import '../providers/cart_provider.dart';
 
 class CashierController extends ChangeNotifier {
+  // Services
   final ApiService _api = ApiService();
   final PrinterService _printerService = PrinterService();
 
-  // --- 1. DEFINISI CALLBACK (PENTING AGAR TIDAK ERROR) ---
+  // Callback Definitions
   Function(String message, Color color)? onShowMessage;
 
+  // Product Data
   List<Product> _allProducts = [];
-  List<Product> get allProducts => _allProducts;
   List<Product> _searchResults = [];
-  List<Product> get searchResults => _searchResults;
 
+  // Printer State
   List<BluetoothInfo> devices = [];
   BluetoothInfo? selectedDevice;
   bool isPrinterConnected = false;
   bool isPrinterLoading = false;
   bool withStruk = true;
 
+  // Getters
+  List<Product> get allProducts => _allProducts;
+  List<Product> get searchResults => _searchResults;
+
+  // Product Data Management
   Future<void> fetchProductList() async {
     try {
       _allProducts = await _api.getAllProducts();
       notifyListeners();
-    } catch (e) {
-      print("Error load produk: $e");
+    } catch (error) {
+      print("Error load produk: $error");
     }
   }
 
@@ -50,88 +56,120 @@ class CashierController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // --- 2. LOGIC TAMBAH KE KERANJANG (YANG TADI ERROR) ---
+  // Cart Operations
   void addToCartFromSearch(Product product, CartProvider cart) {
-    int currentQty = 0;
-    int index = cart.items.indexWhere((i) => i.product.id == product.id);
-
-    if (index != -1) {
-      currentQty = cart.items[index].qty;
-    }
+    final currentQty = _getCurrentQuantityInCart(product.id, cart);
 
     if (currentQty < product.stock) {
       cart.addToCart(product);
-      onShowMessage?.call("✅ ${product.name} (+1)", Colors.green);
+      _showSuccessMessage("✅ ${product.name} (+1)");
     } else {
-      onShowMessage?.call("Stok tidak cukup!", Colors.orange);
+      _showWarningMessage("Stok tidak cukup!");
     }
   }
 
+  int _getCurrentQuantityInCart(int productId, CartProvider cart) {
+    final index = cart.items.indexWhere((item) => item.product.id == productId);
+    return index != -1 ? cart.items[index].qty : 0;
+  }
+
+  // Barcode Scanning
   Future<void> handleScannedCode(
     String rawCode,
     CartProvider cartProvider,
   ) async {
     SoundService.playBeep();
 
-    String codeToSend = rawCode;
-    try {
-      if (rawCode.length > 15 || rawCode.contains("=")) {
-        String decrypted = SecurityService.decryptData(rawCode);
-        codeToSend = decrypted.isNotEmpty ? decrypted : rawCode;
-      }
-    } catch (_) {}
+    final codeToSend = await _processRawBarcode(rawCode);
 
-    Product? foundLocal;
-    try {
-      foundLocal = _allProducts.firstWhere((p) => p.code == codeToSend);
-    } catch (_) {}
+    final localProduct = _findLocalProduct(codeToSend);
 
-    if (foundLocal != null) {
-      addToCartFromSearch(foundLocal, cartProvider);
+    if (localProduct != null) {
+      addToCartFromSearch(localProduct, cartProvider);
       return;
     }
 
-    onShowMessage?.call("Mencari barang...", Colors.blue);
+    await _searchProductFromApi(codeToSend, cartProvider);
+  }
 
-    Product? product = await _api.getProductByCode(codeToSend);
+  String _processRawBarcode(String rawCode) {
+    try {
+      if (rawCode.length > 15 || rawCode.contains("=")) {
+        final decrypted = SecurityService.decryptData(rawCode);
+        return decrypted.isNotEmpty ? decrypted : rawCode;
+      }
+    } catch (error) {
+      print("Error decrypting barcode: $error");
+    }
+
+    return rawCode;
+  }
+
+  Product? _findLocalProduct(String code) {
+    try {
+      return _allProducts.firstWhere((product) => product.code == code);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  Future<void> _searchProductFromApi(
+    String code,
+    CartProvider cartProvider,
+  ) async {
+    _showInfoMessage("Mencari barang...");
+
+    final product = await _api.getProductByCode(code);
 
     if (product != null) {
       addToCartFromSearch(product, cartProvider);
     } else {
-      onShowMessage?.call("Barang tidak ditemukan!", Colors.red);
+      _showErrorMessage("Barang tidak ditemukan!");
     }
   }
 
+  // Checkout Process
   Future<String?> processCheckout(CartProvider cart) async {
     if (withStruk && !isPrinterConnected) {
-      onShowMessage?.call(
+      _showWarningMessage(
         "Printer belum konek! Matikan opsi struk atau hubungkan.",
-        Colors.orange,
       );
       return null;
     }
 
-    String? invoice = await _api.checkout(cart.items, cart.totalAmount);
+    final invoice = await _api.checkout(cart.items, cart.totalAmount);
 
     if (invoice != null) {
-      if (withStruk) {
-        await _printerService.printStruk(invoice, cart.items, cart.totalAmount);
-      }
-
-      cart.clearCart();
-
+      await _handleSuccessfulCheckout(invoice, cart);
       return invoice;
     } else {
-      onShowMessage?.call("Gagal transaksi server", Colors.red);
+      _showErrorMessage("Gagal transaksi server");
       return null;
     }
   }
 
+  Future<void> _handleSuccessfulCheckout(
+    String invoice,
+    CartProvider cart,
+  ) async {
+    if (withStruk) {
+      await _printerService.printStruk(invoice, cart.items, cart.totalAmount);
+    }
+
+    cart.clearCart();
+  }
+
+  // Printer Management
   void initPrinter() async {
     isPrinterLoading = true;
     notifyListeners();
-    bool isConnected = await _printerService.checkConnection();
-    if (isConnected) devices = await _printerService.getPairedDevices();
+
+    final isConnected = await _printerService.checkConnection();
+
+    if (isConnected) {
+      devices = await _printerService.getPairedDevices();
+    }
+
     isPrinterLoading = false;
     notifyListeners();
   }
@@ -139,18 +177,41 @@ class CashierController extends ChangeNotifier {
   Future<void> connectPrinter(BluetoothInfo device) async {
     isPrinterLoading = true;
     notifyListeners();
+
     bool connected = await _printerService.connect(device.macAdress);
-    if (!connected) connected = await PrintBluetoothThermal.connectionStatus;
+    if (!connected) {
+      connected = await PrintBluetoothThermal.connectionStatus;
+    }
+
     if (connected) {
       selectedDevice = device;
       isPrinterConnected = true;
     }
+
     isPrinterLoading = false;
     notifyListeners();
   }
 
+  // Settings
   void toggleStrukOption(bool value) {
     withStruk = value;
     notifyListeners();
+  }
+
+  // Message Helpers
+  void _showSuccessMessage(String message) {
+    onShowMessage?.call(message, Colors.green);
+  }
+
+  void _showWarningMessage(String message) {
+    onShowMessage?.call(message, Colors.orange);
+  }
+
+  void _showErrorMessage(String message) {
+    onShowMessage?.call(message, Colors.red);
+  }
+
+  void _showInfoMessage(String message) {
+    onShowMessage?.call(message, Colors.blue);
   }
 }

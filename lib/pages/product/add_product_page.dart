@@ -12,30 +12,11 @@ class AddProductPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 1. Inject Controller
     return ChangeNotifierProvider(
       create: (_) => AddProductController(),
       child: Scaffold(
         backgroundColor: Colors.white,
-        appBar: AppBar(
-          title: const Text("Input Barang Baru"),
-          elevation: 1,
-          backgroundColor: Colors.white,
-          foregroundColor: Colors.black,
-          actions: [
-            Builder(
-              builder: (ctx) {
-                return IconButton(
-                  icon: const Icon(Icons.search),
-                  color: Colors.black,
-                  tooltip: "Cari data lama",
-                  onPressed: () => _showSearchSheet(ctx),
-                );
-              },
-            ),
-          ],
-        ),
-        // 2. Consumer mendengarkan perubahan Controller
+        appBar: _buildAppBar(context),
         body: Consumer<AddProductController>(
           builder: (context, controller, child) {
             return SingleChildScrollView(
@@ -43,121 +24,11 @@ class AddProductPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // --- BAGIAN 1: SCANNER UI (TAMPILAN BARU) ---
                   _buildScannerSection(context, controller),
-
                   const SizedBox(height: 25),
-
-                  // --- BAGIAN 2: FORM INPUT ---
-                  _buildLabel("Nama Barang"),
-                  TextField(
-                    controller: controller.nameController,
-                    textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(
-                      hintText: "Masukan Nama Barang",
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-                  _buildLabel("Harga Jual (Rp)"),
-                  TextField(
-                    controller: controller.priceController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      hintText: "0",
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-                  _buildLabel("Stok Awal"),
-                  TextField(
-                    controller: controller.stockController,
-                    keyboardType: TextInputType.number,
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) => controller.saveProduct(context),
-                    decoration: const InputDecoration(
-                      hintText: "0",
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-                  _buildLabel("Kategori Produk"),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 15),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        value: controller.selectedCategory,
-                        isExpanded: true,
-                        items: controller.categories.map((String value) {
-                          return DropdownMenuItem<String>(
-                            value: value,
-                            child: Text(value),
-                          );
-                        }).toList(),
-                        onChanged: controller.setCategory,
-                      ),
-                    ),
-                  ),
-
+                  _buildFormSection(context, controller),
                   const SizedBox(height: 40),
-
-                  // --- BAGIAN 3: TOMBOL SIMPAN ---
-                  SizedBox(
-                    width: double.infinity,
-                    height: 55,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blue[800],
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      // Logic loading handled by controller
-                      onPressed: controller.isLoading
-                          ? null
-                          : () async {
-                              // Panggil fungsi simpan
-                              Product? savedProduct = await controller
-                                  .saveProduct(context);
-
-                              // Jika sukses (savedProduct tidak null), tampilkan Popup QR
-                              if (savedProduct != null && context.mounted) {
-                                // Cek apakah manual atau scan
-                                bool isScanned =
-                                    controller.scannedBarcode != null;
-
-                                if (!isScanned) {
-                                  // Jika Auto-ID (Barang Curah), Tampilkan QR untuk dicetak
-                                  _showQrPopup(context, savedProduct);
-                                } else {
-                                  // Jika Scan (Barang Pabrikan), Cukup notifikasi sukses
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        "✅ Data berhasil disimpan!",
-                                      ),
-                                      backgroundColor: Colors.green,
-                                    ),
-                                  );
-                                }
-                              }
-                            },
-                      child: controller.isLoading
-                          ? const CircularProgressIndicator(color: Colors.white)
-                          : const Text(
-                              "SIMPAN BARANG",
-                              style: TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                    ),
-                  ),
+                  _buildSaveButton(context, controller),
                 ],
               ),
             );
@@ -167,8 +38,278 @@ class AddProductPage extends StatelessWidget {
     );
   }
 
-  // --- WIDGET HELPER KECIL ---
+  // AppBar Builder
+  AppBar _buildAppBar(BuildContext context) {
+    return AppBar(
+      title: const Text("Input Barang Baru"),
+      elevation: 1,
+      backgroundColor: Colors.white,
+      foregroundColor: Colors.black,
+      actions: [
+        Builder(
+          builder: (context) {
+            return IconButton(
+              icon: const Icon(Icons.search),
+              color: Colors.black,
+              tooltip: "Cari data lama",
+              onPressed: () => _showSearchSheet(context),
+            );
+          },
+        ),
+      ],
+    );
+  }
 
+  // Scanner Section
+  Widget _buildScannerSection(
+    BuildContext context,
+    AddProductController controller,
+  ) {
+    final hasCode = controller.scannedBarcode != null;
+
+    return InkWell(
+      onTap: () => _openScanner(context, controller),
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+        decoration: _buildScannerDecoration(hasCode),
+        child: Row(
+          children: [
+            _buildScannerIcon(hasCode),
+            const SizedBox(width: 15),
+            _buildScannerInfo(controller, hasCode),
+            if (hasCode) _buildResetButton(controller),
+          ],
+        ),
+      ),
+    );
+  }
+
+  BoxDecoration _buildScannerDecoration(bool hasCode) {
+    return BoxDecoration(
+      color: hasCode
+          ? Colors.green.shade50.withOpacity(0.5)
+          : Colors.grey.shade50,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(
+        color: hasCode ? Colors.green.shade400 : Colors.grey.shade300,
+        width: 1.5,
+      ),
+    );
+  }
+
+  Widget _buildScannerIcon(bool hasCode) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: hasCode ? Colors.white : Colors.grey.shade200,
+        shape: BoxShape.circle,
+      ),
+      child: Icon(
+        hasCode ? Icons.qr_code_2 : Icons.qr_code_scanner_rounded,
+        size: 24,
+        color: hasCode ? Colors.green.shade700 : Colors.grey.shade600,
+      ),
+    );
+  }
+
+  Widget _buildScannerInfo(AddProductController controller, bool hasCode) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (hasCode) ...[
+            _buildScannedHeader(),
+            const SizedBox(height: 4),
+            _buildBarcodeChip(controller),
+          ] else ...[
+            _buildScanPrompt(),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildScannedHeader() {
+    return Text(
+      "Barcode Terdeteksi",
+      style: TextStyle(
+        fontSize: 11,
+        color: Colors.green.shade800,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+  }
+
+  Widget _buildBarcodeChip(AddProductController controller) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: Colors.green.shade200),
+      ),
+      child: Text(
+        controller.scannedBarcode!,
+        style: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.bold,
+          fontFamily: 'monospace',
+        ),
+      ),
+    );
+  }
+
+  Widget _buildScanPrompt() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          "Scan Barcode",
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 15,
+            color: Colors.black87,
+          ),
+        ),
+        Text(
+          "Tap untuk scan kamera",
+          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildResetButton(AddProductController controller) {
+    return IconButton(
+      onPressed: controller.resetScan,
+      icon: const Icon(Icons.close, size: 18),
+      color: Colors.red,
+      constraints: const BoxConstraints(),
+      padding: EdgeInsets.zero,
+    );
+  }
+
+  // Form Section
+  Widget _buildFormSection(
+    BuildContext context,
+    AddProductController controller,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildInputField(
+          label: "Nama Barang",
+          controller: controller.nameController,
+          hintText: "Masukan Nama Barang",
+          textInputAction: TextInputAction.next,
+        ),
+        const SizedBox(height: 20),
+        _buildInputField(
+          label: "Harga Jual (Rp)",
+          controller: controller.priceController,
+          hintText: "0",
+          keyboardType: TextInputType.number,
+        ),
+        const SizedBox(height: 20),
+        _buildInputField(
+          label: "Stok Awal",
+          controller: controller.stockController,
+          hintText: "0",
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => controller.saveProduct(context),
+        ),
+        const SizedBox(height: 20),
+        _buildCategoryDropdown(controller),
+      ],
+    );
+  }
+
+  Widget _buildInputField({
+    required String label,
+    required TextEditingController controller,
+    required String hintText,
+    TextInputType? keyboardType,
+    TextInputAction textInputAction = TextInputAction.next,
+    Function(String)? onSubmitted,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildLabel(label),
+        TextField(
+          controller: controller,
+          keyboardType: keyboardType,
+          textInputAction: textInputAction,
+          onSubmitted: onSubmitted,
+          decoration: InputDecoration(
+            hintText: hintText,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCategoryDropdown(AddProductController controller) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildLabel("Kategori Produk"),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 15),
+          decoration: BoxDecoration(
+            border: Border.all(color: Colors.grey),
+            borderRadius: BorderRadius.circular(5),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: controller.selectedCategory,
+              isExpanded: true,
+              items: controller.categories.map((String value) {
+                return DropdownMenuItem<String>(
+                  value: value,
+                  child: Text(value),
+                );
+              }).toList(),
+              onChanged: controller.setCategory,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Save Button
+  Widget _buildSaveButton(
+    BuildContext context,
+    AddProductController controller,
+  ) {
+    return SizedBox(
+      width: double.infinity,
+      height: 55,
+      child: ElevatedButton(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.blue[800],
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+        onPressed: controller.isLoading
+            ? null
+            : () => _handleSaveProduct(context, controller),
+        child: controller.isLoading
+            ? const CircularProgressIndicator(color: Colors.white)
+            : const Text(
+                "SIMPAN BARANG",
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+      ),
+    );
+  }
+
+  // Helper Widgets
   Widget _buildLabel(String text) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8.0),
@@ -176,127 +317,45 @@ class AddProductPage extends StatelessWidget {
     );
   }
 
-  Widget _buildScannerSection(
+  // Handlers
+  Future<void> _handleSaveProduct(
     BuildContext context,
     AddProductController controller,
-  ) {
-    bool hasCode = controller.scannedBarcode != null;
+  ) async {
+    final savedProduct = await controller.saveProduct(context);
 
-    return InkWell(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (ctx) => _SimpleScannerPage(
-              onDetect: (code) {
-                controller.setScannedCode(code);
-                Navigator.pop(ctx);
-              },
-            ),
+    if (savedProduct != null && context.mounted) {
+      final isScanned = controller.scannedBarcode != null;
+
+      if (!isScanned) {
+        _showQrPopup(context, savedProduct);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("✅ Data berhasil disimpan!"),
+            backgroundColor: Colors.green,
           ),
         );
-      },
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
-        decoration: BoxDecoration(
-          color: hasCode
-              ? Colors.green.shade50.withOpacity(0.5)
-              : Colors.grey.shade50,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: hasCode ? Colors.green.shade400 : Colors.grey.shade300,
-            width: 1.5,
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: hasCode ? Colors.white : Colors.grey.shade200,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                hasCode ? Icons.qr_code_2 : Icons.qr_code_scanner_rounded,
-                size: 24,
-                color: hasCode ? Colors.green.shade700 : Colors.grey.shade600,
-              ),
-            ),
-            const SizedBox(width: 15),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (hasCode) ...[
-                    Text(
-                      "Barcode Terdeteksi",
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.green.shade800,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    // Tampilan Chip Kode
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: Colors.green.shade200),
-                      ),
-                      child: Text(
-                        controller.scannedBarcode!,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          fontFamily: 'monospace',
-                        ),
-                      ),
-                    ),
-                  ] else ...[
-                    const Text(
-                      "Scan Barcode",
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                        color: Colors.black87,
-                      ),
-                    ),
-                    Text(
-                      "Tap untuk scan kamera",
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (hasCode)
-              IconButton(
-                onPressed: controller.resetScan,
-                icon: const Icon(Icons.close, size: 18),
-                color: Colors.red,
-                constraints: const BoxConstraints(),
-                padding: EdgeInsets.zero,
-              ),
-          ],
+      }
+    }
+  }
+
+  void _openScanner(BuildContext context, AddProductController controller) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => _SimpleScannerPage(
+          onDetect: (code) {
+            controller.setScannedCode(code);
+            Navigator.pop(context);
+          },
         ),
       ),
     );
   }
 
-  // --- DIALOGS (Search & QR) ---
-
+  // Dialogs
   void _showSearchSheet(BuildContext context) {
-    // Ambil controller dari context parent
     final controller = Provider.of<AddProductController>(
       context,
       listen: false,
@@ -306,13 +365,12 @@ class AddProductPage extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       builder: (_) => _SearchSheet(
-        onSearch:
-            controller.searchProducts, // Pass fungsi search dari controller
-        onSelect: (p) {
-          controller.fillFormFromExisting(p);
+        onSearch: controller.searchProducts,
+        onSelect: (product) {
+          controller.fillFormFromExisting(product);
           Navigator.pop(context);
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text("Data disalin dari ${p.name}")),
+            SnackBar(content: Text("Data disalin dari ${product.name}")),
           );
         },
       ),
@@ -320,7 +378,8 @@ class AddProductPage extends StatelessWidget {
   }
 
   void _showQrPopup(BuildContext context, Product product) {
-    final pdfService = PdfService(); // Service Helper
+    final pdfService = PdfService();
+
     showDialog(
       context: context,
       builder: (context) {
@@ -340,17 +399,7 @@ class AddProductPage extends StatelessWidget {
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey.shade300),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: QrImageView(
-                    data: SecurityService.encryptData(product.code),
-                    size: 180,
-                  ),
-                ),
+                _buildQrCode(product),
                 const SizedBox(height: 10),
                 Text(
                   product.name,
@@ -359,19 +408,7 @@ class AddProductPage extends StatelessWidget {
                 ),
                 Text(product.code, style: const TextStyle(color: Colors.grey)),
                 const SizedBox(height: 25),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.orange[800],
-                      foregroundColor: Colors.white,
-                    ),
-                    icon: const Icon(Icons.print),
-                    label: const Text("CETAK STIKER"),
-                    onPressed: () =>
-                        pdfService.printWithDialog(context, product),
-                  ),
-                ),
+                _buildPrintButton(context, pdfService, product),
                 TextButton(
                   onPressed: () => Navigator.pop(context),
                   child: const Text(
@@ -386,19 +423,49 @@ class AddProductPage extends StatelessWidget {
       },
     );
   }
+
+  Widget _buildQrCode(Product product) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.grey.shade300),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: QrImageView(
+        data: SecurityService.encryptData(product.code),
+        size: 180,
+      ),
+    );
+  }
+
+  Widget _buildPrintButton(
+    BuildContext context,
+    PdfService pdfService,
+    Product product,
+  ) {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton.icon(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.orange[800],
+          foregroundColor: Colors.white,
+        ),
+        icon: const Icon(Icons.print),
+        label: const Text("CETAK STIKER"),
+        onPressed: () => pdfService.printWithDialog(context, product),
+      ),
+    );
+  }
 }
 
-// --- SUB-WIDGETS ---
-
+// Scanner Page
 class _SimpleScannerPage extends StatelessWidget {
   final Function(String) onDetect;
   const _SimpleScannerPage({required this.onDetect});
 
   @override
   Widget build(BuildContext context) {
-    final MobileScannerController cameraController = MobileScannerController(
-      detectionTimeoutMs: 1500,
-    );
+    final cameraController = MobileScannerController(detectionTimeoutMs: 1500);
 
     return Scaffold(
       appBar: AppBar(
@@ -409,9 +476,9 @@ class _SimpleScannerPage extends StatelessWidget {
       body: MobileScanner(
         controller: cameraController,
         onDetect: (capture) {
-          final List<Barcode> barcodes = capture.barcodes;
+          final barcodes = capture.barcodes;
           if (barcodes.isNotEmpty && barcodes.first.rawValue != null) {
-            cameraController.stop(); // Stop kamera biar gak berat
+            cameraController.stop();
             onDetect(barcodes.first.rawValue!);
           }
         },
@@ -420,6 +487,7 @@ class _SimpleScannerPage extends StatelessWidget {
   }
 }
 
+// Search Sheet
 class _SearchSheet extends StatefulWidget {
   final Future<List<Product>> Function(String) onSearch;
   final Function(Product) onSelect;
@@ -438,11 +506,11 @@ class _SearchSheetState extends State<_SearchSheet> {
     if (query.length < 2) return;
     setState(() => _loading = true);
 
-    final res = await widget.onSearch(query);
+    final results = await widget.onSearch(query);
 
     if (mounted) {
       setState(() {
-        _results = res;
+        _results = results;
         _loading = false;
       });
     }
@@ -476,14 +544,17 @@ class _SearchSheetState extends State<_SearchSheet> {
                 : ListView.separated(
                     separatorBuilder: (_, __) => const Divider(),
                     itemCount: _results.length,
-                    itemBuilder: (ctx, i) => ListTile(
-                      title: Text(
-                        _results[i].name,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Text("Harga: ${_results[i].price}"),
-                      onTap: () => widget.onSelect(_results[i]),
-                    ),
+                    itemBuilder: (context, index) {
+                      final product = _results[index];
+                      return ListTile(
+                        title: Text(
+                          product.name,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        subtitle: Text("Harga: ${product.price}"),
+                        onTap: () => widget.onSelect(product),
+                      );
+                    },
                   ),
           ),
         ],

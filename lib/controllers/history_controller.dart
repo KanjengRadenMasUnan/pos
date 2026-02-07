@@ -3,12 +3,15 @@ import '../services/api_service.dart';
 import '../models/transaction_model.dart';
 
 class HistoryController extends ChangeNotifier {
+  // Services
   final ApiService _api = ApiService();
 
+  // State Variables
   List<TransactionModel> transactions = [];
   bool isLoading = true;
   DateTimeRange? selectedDateRange;
 
+  // Data Loading
   void loadHistory() async {
     isLoading = true;
     notifyListeners();
@@ -22,6 +25,7 @@ class HistoryController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Filter Operations
   void applyDateFilter(DateTimeRange range) {
     selectedDateRange = range;
     loadHistory(); // Panggil API ulang
@@ -32,14 +36,20 @@ class HistoryController extends ChangeNotifier {
     loadHistory();
   }
 
-  // Helper untuk teks di UI
+  // UI Helpers
   String get filterStatusText {
-    if (selectedDateRange == null) return "Menampilkan 50 Transaksi Terakhir";
-    // Format sederhana manual atau pakai DateFormatHelper
-    String start =
-        "${selectedDateRange!.start.day}/${selectedDateRange!.start.month}";
-    String end =
-        "${selectedDateRange!.end.day}/${selectedDateRange!.end.month}";
+    if (selectedDateRange == null) {
+      return "Menampilkan 50 Transaksi Terakhir";
+    }
+
+    final start = _formatDate(selectedDateRange!.start);
+    final end = _formatDate(selectedDateRange!.end);
+
     return "Filter: $start - $end";
+  }
+
+  // Private Helper Methods
+  String _formatDate(DateTime date) {
+    return "${date.day}/${date.month}";
   }
 }

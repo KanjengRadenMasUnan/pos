@@ -7,13 +7,23 @@ class CartProvider with ChangeNotifier {
 
   List<CartItem> get items => _items;
 
+  int get totalAmount {
+    int total = 0;
+    for (var item in _items) {
+      total += (item.product.price * item.qty);
+    }
+    return total;
+  }
+
   void addToCart(Product product) {
-    int index = _items.indexWhere((i) => i.product.id == product.id);
+    final index = _items.indexWhere((item) => item.product.id == product.id);
+
     if (index != -1) {
       _items[index].qty++;
     } else {
       _items.add(CartItem(product: product));
     }
+
     notifyListeners();
   }
 
@@ -22,26 +32,14 @@ class CartProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  void removeOrDecrement(Product product) {
-    int index = _items.indexWhere((item) => item.product.id == product.id);
-
-    if (index != -1) {
-      if (_items[index].qty > 1) {
-        _items[index].qty--;
-      } else {
-        _items.removeAt(index);
-      }
-      notifyListeners();
-    }
-  }
-
   void removeItem(int productId) {
     _items.removeWhere((item) => item.product.id == productId);
     notifyListeners();
   }
 
   void addQuantity(int productId) {
-    int index = _items.indexWhere((item) => item.product.id == productId);
+    final index = _items.indexWhere((item) => item.product.id == productId);
+
     if (index != -1) {
       _items[index].qty++;
       notifyListeners();
@@ -49,7 +47,8 @@ class CartProvider with ChangeNotifier {
   }
 
   void decreaseQuantity(int productId) {
-    int index = _items.indexWhere((item) => item.product.id == productId);
+    final index = _items.indexWhere((item) => item.product.id == productId);
+
     if (index != -1) {
       if (_items[index].qty > 1) {
         _items[index].qty--;
@@ -60,11 +59,16 @@ class CartProvider with ChangeNotifier {
     }
   }
 
-  int get totalAmount {
-    int total = 0;
-    for (var item in _items) {
-      total += (item.product.price * item.qty);
+  void removeOrDecrement(Product product) {
+    final index = _items.indexWhere((item) => item.product.id == product.id);
+
+    if (index != -1) {
+      if (_items[index].qty > 1) {
+        _items[index].qty--;
+      } else {
+        _items.removeAt(index);
+      }
+      notifyListeners();
     }
-    return total;
   }
 }

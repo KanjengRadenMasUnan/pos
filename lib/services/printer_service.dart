@@ -1,9 +1,15 @@
+import 'package:flutter/material.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:intl/intl.dart';
+
 import '../models/cart_item_model.dart';
 
 class PrinterService {
+  // ====================
+  // Connection Methods
+  // ====================
+
   Future<bool> checkConnection() async {
     return await PrintBluetoothThermal.bluetoothEnabled;
   }
@@ -14,107 +20,187 @@ class PrinterService {
 
   Future<bool> connect(String macAddress) async {
     try {
-      if (await PrintBluetoothThermal.connectionStatus) return true;
+      final isConnected = await PrintBluetoothThermal.connectionStatus;
+      if (isConnected) return true;
+
       return await PrintBluetoothThermal.connect(macPrinterAddress: macAddress);
     } catch (_) {
       return false;
     }
   }
 
-  Future<void> printStruk(
-    String invoice,
-    List<CartItem> items,
-    int total,
-  ) async {
-    bool isConnected = await PrintBluetoothThermal.connectionStatus;
+  // ====================
+  // Printing Methods
+  // ====================
+
+  Future<void> printReceipt({
+    required String invoiceNumber,
+    required List<CartItem> items,
+    required int totalAmount,
+  }) async {
+    final isConnected = await PrintBluetoothThermal.connectionStatus;
+
     if (!isConnected) {
-      throw Exception("Printer belum terhubung");
+      throw Exception('Printer belum terhubung');
     }
 
-    List<int> bytes = await _generateTicket(invoice, items, total);
+    final bytes = await _generateReceiptBytes(
+      invoiceNumber: invoiceNumber,
+      items: items,
+      totalAmount: totalAmount,
+    );
+
     await PrintBluetoothThermal.writeBytes(bytes);
   }
 
-  Future<List<int>> _generateTicket(
-    String invoice,
-    List<CartItem> items,
-    int total,
-  ) async {
+  // ====================
+  // Private Helpers
+  // ====================
+
+  Future<List<int>> _generateReceiptBytes({
+    required String invoiceNumber,
+    required List<CartItem> items,
+    required int totalAmount,
+  }) async {
     final profile = await CapabilityProfile.load();
     final generator = Generator(PaperSize.mm58, profile);
-    List<int> bytes = [];
+    final bytes = <int>[];
 
-    final currency = NumberFormat.currency(
+    final currencyFormatter = NumberFormat.currency(
       locale: 'id_ID',
       symbol: 'Rp ',
       decimalDigits: 0,
     );
 
-    // Header
-    bytes += generator.text(
-      'NANDA CELL',
-      styles: const PosStyles(
-        align: PosAlign.center,
-        bold: true,
-        height: PosTextSize.size2,
-        width: PosTextSize.size2,
-      ),
-    );
-    bytes += generator.text(
-      'Pusat Accessories & Service',
-      styles: const PosStyles(align: PosAlign.center),
-    );
-    bytes += generator.hr();
+    // Header Section
+    bytes.addAll(_buildHeader(generator));
 
-    // Info
-    bytes += generator.text('No: $invoice');
-    bytes += generator.text(
-      'Tgl: ${DateFormat('dd-MM-yyyy HH:mm').format(DateTime.now())}',
-    );
-    bytes += generator.hr();
+    // Invoice Information
+    bytes.addAll(_buildInvoiceInfo(generator, invoiceNumber));
 
-    // Barang
-    for (var item in items) {
-      bytes += generator.text(
-        item.product.name,
-        styles: const PosStyles(bold: true),
-      );
-      bytes += generator.row([
-        PosColumn(text: '${item.qty} x ${item.product.price}', width: 7),
-        PosColumn(
-          text: '${item.qty * item.product.price}',
-          width: 5,
-          styles: const PosStyles(align: PosAlign.right),
-        ),
-      ]);
-    }
-    bytes += generator.hr();
+    // Items List
+    bytes.addAll(_buildItemsList(generator, items));
 
-    // Total
-    bytes += generator.row([
-      PosColumn(
-        text: 'TOTAL',
-        width: 6,
-        styles: const PosStyles(bold: true, height: PosTextSize.size2),
-      ),
-      PosColumn(
-        text: currency.format(total),
-        width: 6,
+    // Total Section
+    bytes.addAll(_buildTotalSection(generator, currencyFormatter, totalAmount));
+
+    // Footer
+    bytes.addAll(_buildFooter(generator));
+
+    return bytes;
+  }
+
+  List<int> _buildHeader(Generator generator) {
+    final bytes = <int>[];
+
+    bytes.addAll(
+      generator.text(
+        'NANDA CELL',
         styles: const PosStyles(
-          align: PosAlign.right,
+          align: PosAlign.center,
           bold: true,
           height: PosTextSize.size2,
+          width: PosTextSize.size2,
         ),
       ),
-    ]);
-
-    bytes += generator.hr();
-    bytes += generator.text(
-      'Terima Kasih',
-      styles: const PosStyles(align: PosAlign.center),
     );
-    bytes += generator.feed(2);
-    bytes += generator.cut();
+
+    bytes.addAll(
+      generator.text(
+        'Pusat Accessories & Service',
+        styles: const PosStyles(align: PosAlign.center),
+      ),
+    );
+
+    bytes.addAll(generator.hr());
+
+    return bytes;
+  }
+
+  List<int> _buildInvoiceInfo(Generator generator, String invoiceNumber) {
+    final bytes = <int>[];
+
+    bytes.addAll(generator.text('No: $invoiceNumber'));
+
+    bytes.addAll(
+      generator.text(
+        'Tgl: ${DateFormat('dd-MM-yyyy HH:mm').format(DateTime.now())}',
+      ),
+    );
+
+    bytes.addAll(generator.hr());
+
+    return bytes;
+  }
+
+  List<int> _buildItemsList(Generator generator, List<CartItem> items) {
+    final bytes = <int>[];
+
+    for (final item in items) {
+      bytes.addAll(
+        generator.text(item.product.name, styles: const PosStyles(bold: true)),
+      );
+
+      bytes.addAll(
+        generator.row([
+          PosColumn(text: '${item.qty} x ${item.product.price}', width: 7),
+          PosColumn(
+            text: '${item.qty * item.product.price}',
+            width: 5,
+            styles: const PosStyles(align: PosAlign.right),
+          ),
+        ]),
+      );
+    }
+
+    bytes.addAll(generator.hr());
+
+    return bytes;
+  }
+
+  List<int> _buildTotalSection(
+    Generator generator,
+    NumberFormat currencyFormatter,
+    int totalAmount,
+  ) {
+    final bytes = <int>[];
+
+    bytes.addAll(
+      generator.row([
+        PosColumn(
+          text: 'TOTAL',
+          width: 6,
+          styles: const PosStyles(bold: true, height: PosTextSize.size2),
+        ),
+        PosColumn(
+          text: currencyFormatter.format(totalAmount),
+          width: 6,
+          styles: const PosStyles(
+            align: PosAlign.right,
+            bold: true,
+            height: PosTextSize.size2,
+          ),
+        ),
+      ]),
+    );
+
+    bytes.addAll(generator.hr());
+
+    return bytes;
+  }
+
+  List<int> _buildFooter(Generator generator) {
+    final bytes = <int>[];
+
+    bytes.addAll(
+      generator.text(
+        'Terima Kasih',
+        styles: const PosStyles(align: PosAlign.center),
+      ),
+    );
+
+    bytes.addAll(generator.feed(2));
+    bytes.addAll(generator.cut());
 
     return bytes;
   }

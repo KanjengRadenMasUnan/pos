@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import 'package:smartcampus/utils/permission_helper.dart';
 import '../../config/app_theme.dart';
 import '../../config/app_config.dart';
-import '../product/add_product_page.dart';
 import '../../controllers/server_status_controller.dart';
-import 'package:provider/provider.dart';
+
+// Import Pages
+import '../product/add_product_page.dart';
 import '../product/product_list_page.dart';
 import '../cashier/cashier_page.dart';
 import '../printing/bulk_print_page.dart';
 import '../history/history_page.dart';
-import 'package:smartcampus/utils/permission_helper.dart';
+import '../settings/settings_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -19,11 +22,18 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
+  // State Variables
   bool _permissionRequested = false;
 
+  // Lifecycle Methods
   @override
   void initState() {
     super.initState();
+    _requestPermissions();
+  }
+
+  // Permission Handling
+  void _requestPermissions() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !_permissionRequested) {
         _permissionRequested = true;
@@ -32,348 +42,309 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  // Build Method
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.backgroundColor,
-      appBar: AppBar(
-        title: const Text(
-          Config.appName,
-          style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.2),
-        ),
-        elevation: 0,
-        actions: [
-          Selector<ServerStatusController, ServerStatus>(
-            selector: (_, controller) => controller.status,
-            builder: (context, status, _) {
-              Color statusColor;
-              String tooltip;
-
-              switch (status) {
-                case ServerStatus.online:
-                  statusColor = const Color.fromARGB(255, 0, 255, 8);
-                  tooltip = "Server Terhubung";
-                  break;
-                case ServerStatus.sleeping:
-                  statusColor = const Color.fromARGB(255, 0, 0, 0);
-                  tooltip = "Server Tertidur (Menunggu Bangun...)";
-                  break;
-                case ServerStatus.checking:
-                  statusColor = Colors.grey;
-                  tooltip = "Mengecek Koneksi...";
-                  break;
-              }
-
-              return Tooltip(
-                message: tooltip,
-                child: Container(
-                  width: 12,
-                  height: 12,
-                  margin: const EdgeInsets.symmetric(vertical: 20),
-                  decoration: BoxDecoration(
-                    color: statusColor,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      if (status == ServerStatus.online)
-                        BoxShadow(
-                          color: Colors.green.withOpacity(0.4),
-                          blurRadius: 7,
-                          spreadRadius: 2,
-                        ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-          const SizedBox(width: 10), // Spasi antar icon
-
-          IconButton(
-            icon: const Icon(Icons.logout_rounded),
-            tooltip: "Keluar Aplikasi",
-            onPressed: () {
-              if (Theme.of(context).platform == TargetPlatform.android) {
-                SystemNavigator.pop();
-              }
-            },
-          ),
+      backgroundColor: Colors.grey[50],
+      drawer: _buildDrawer(context),
+      body: Column(
+        children: [
+          _buildHeader(context),
+          Expanded(child: _buildMainContent()),
         ],
       ),
-      body: SingleChildScrollView(
+    );
+  }
+
+  // Drawer Builder
+  Widget _buildDrawer(BuildContext context) {
+    return Drawer(
+      backgroundColor: Colors.white,
+      width: 280,
+      child: SafeArea(
         child: Column(
           children: [
-            // Header Dashboard
-            const _DashboardHeader(),
-
-            const SizedBox(height: 25),
-
-            // Menu Grid
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "MENU UTAMA",
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey[600],
-                      letterSpacing: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 15),
-
-                  _MenuCard(
-                    title: "KASIR / TRANSAKSI",
-                    subtitle: "Scan barang & proses pembayaran",
-                    icon: Icons.point_of_sale_rounded,
-                    iconColor: Colors.white,
-                    // Gunakan warna dari AppTheme
-                    gradient: LinearGradient(
-                      colors: [AppTheme.primaryColor, AppTheme.seedColor],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    textColor: Colors.white,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const CashierPage()),
-                    ),
-                  ),
-
-                  const SizedBox(height: 15),
-
-                  _MenuCard(
-                    title: "INPUT BARANG BARU",
-                    subtitle: "Tambah stok produk ke database",
-                    icon: Icons.add_box_rounded,
-                    iconColor: AppTheme.secondaryColor,
-                    bgColor: Colors.white,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const AddProductPage()),
-                    ),
-                  ),
-
-                  const SizedBox(height: 15),
-
-                  _MenuCard(
-                    title: "DAFTAR & EDIT STOK",
-                    subtitle: "Cek sisa stok, ubah harga, hapus",
-                    icon: Icons.inventory_2_rounded,
-                    iconColor: Colors.purple.shade700,
-                    bgColor: Colors.white,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const ProductListPage(),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 15),
-
-                  _MenuCard(
-                    title: "RIWAYAT TRANSAKSI",
-                    subtitle: "Lihat riwayat transaksi penjualan",
-                    icon: Icons.history_rounded,
-                    iconColor: Colors.orange.shade700,
-                    bgColor: Colors.white,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const HistoryPage()),
-                    ),
-                  ),
-
-                  const SizedBox(height: 15),
-
-                  _MenuCard(
-                    title: "CETAK LABEL QR",
-                    subtitle: "Cetak label QR Code massal (A4)",
-                    icon: Icons.print_rounded,
-                    iconColor: Colors.green.shade700,
-                    bgColor: Colors.white,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const BulkPrintPage()),
-                    ),
-                  ),
-
-                  const SizedBox(height: 40),
-
-                  // Footer Version
-                  Center(
-                    child: Text(
-                      "${Config.appName} ${Config.appVersion}",
-                      style: TextStyle(
-                        color: Colors.grey.shade400,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 30),
-                ],
-              ),
-            ),
+            const SizedBox(height: 20),
+            _buildSettingsMenuItem(context),
+            const Spacer(),
           ],
         ),
       ),
     );
   }
-}
 
-// Widget Header Biru
-class _DashboardHeader extends StatelessWidget {
-  const _DashboardHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(25, 10, 25, 35),
-      decoration: const BoxDecoration(
-        color: AppTheme.primaryColor,
-        borderRadius: BorderRadius.only(
-          bottomLeft: Radius.circular(40),
-          bottomRight: Radius.circular(40),
-        ),
+  Widget _buildSettingsMenuItem(BuildContext context) {
+    return ListTile(
+      leading: const Icon(Icons.settings, size: 28, color: Colors.grey),
+      title: const Text(
+        "Pengaturan",
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
       ),
+      subtitle: const Text(
+        "IP Server, Printer & Akun",
+        style: TextStyle(fontSize: 12),
+      ),
+      onTap: () {
+        Navigator.pop(context); // Tutup drawer
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SettingsPage()),
+        );
+      },
+    );
+  }
+
+  // Header Builder
+  Widget _buildHeader(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 50, 20, 30),
+      decoration: _buildHeaderDecoration(),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "Selamat Datang,",
-                    style: TextStyle(color: Colors.white70, fontSize: 16),
-                  ),
-                  SizedBox(height: 5),
-                  Text(
-                    "Admin Toko",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: Colors.white,
-                child: Icon(
-                  Icons.person,
-                  color: AppTheme.primaryColor,
-                  size: 30,
-                ),
-              ),
+              _buildMenuButton(context),
+              const SizedBox(width: 15),
+              _buildTitleSection(),
+              const _ServerStatusBadge(),
             ],
           ),
         ],
       ),
     );
   }
+
+  BoxDecoration _buildHeaderDecoration() {
+    return const BoxDecoration(
+      color: AppTheme.primaryColor,
+      borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
+      boxShadow: [
+        BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 5)),
+      ],
+    );
+  }
+
+  Widget _buildMenuButton(BuildContext context) {
+    return Builder(
+      builder: (context) => IconButton(
+        icon: const Icon(Icons.menu, color: Colors.white, size: 28),
+        onPressed: () => Scaffold.of(context).openDrawer(),
+      ),
+    );
+  }
+
+  Widget _buildTitleSection() {
+    return const Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            "Halo Admin,",
+            style: TextStyle(color: Colors.white70, fontSize: 14),
+          ),
+          Text(
+            "Dashboard",
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Main Content Builder
+  Widget _buildMainContent() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 25),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildMenuTitle(),
+          const SizedBox(height: 15),
+          _buildMenuGrid(),
+          const SizedBox(height: 30),
+          _buildAppVersion(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMenuTitle() {
+    return Text(
+      "MENU UTAMA",
+      style: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.bold,
+        color: Colors.grey[600],
+        letterSpacing: 1.0,
+      ),
+    );
+  }
+
+  Widget _buildMenuGrid() {
+    return GridView.count(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisCount: 2,
+      crossAxisSpacing: 15,
+      mainAxisSpacing: 15,
+      childAspectRatio: 1.1,
+      children: _buildMenuCards(),
+    );
+  }
+
+  List<Widget> _buildMenuCards() {
+    return [
+      _MenuCard(
+        title: "KASIR",
+        icon: Icons.point_of_sale,
+        color: Colors.blue,
+        page: const CashierPage(),
+      ),
+      _MenuCard(
+        title: "PRODUK",
+        icon: Icons.inventory_2,
+        color: Colors.orange,
+        page: const ProductListPage(),
+      ),
+      _MenuCard(
+        title: "INPUT BARU",
+        icon: Icons.add_box,
+        color: Colors.green,
+        page: const AddProductPage(),
+      ),
+      _MenuCard(
+        title: "RIWAYAT",
+        icon: Icons.history,
+        color: Colors.purple,
+        page: const HistoryPage(),
+      ),
+      _MenuCard(
+        title: "LABEL QR",
+        icon: Icons.qr_code_2,
+        color: Colors.teal,
+        page: const BulkPrintPage(),
+      ),
+    ];
+  }
+
+  Widget _buildAppVersion() {
+    return Center(
+      child: Text(
+        "${Config.appName} ${Config.appVersion}",
+        style: TextStyle(color: Colors.grey[400], fontSize: 12),
+      ),
+    );
+  }
 }
 
-// Widget Kartu Menu
+// Server Status Badge Widget
+class _ServerStatusBadge extends StatelessWidget {
+  const _ServerStatusBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Selector<ServerStatusController, ServerStatus>(
+      selector: (_, controller) => controller.status,
+      builder: (_, status, __) {
+        final (color, text) = _getStatusInfo(status);
+
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.2),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white.withOpacity(0.3)),
+          ),
+          child: Text(
+            text,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  (Color, String) _getStatusInfo(ServerStatus status) {
+    switch (status) {
+      case ServerStatus.online:
+        return (const Color(0xFF4CAF50), "ONLINE");
+      case ServerStatus.checking:
+        return (Colors.orange, "CHECKING");
+      case ServerStatus.sleeping:
+      default:
+        return (Colors.redAccent, "OFFLINE");
+    }
+  }
+}
+
+// Menu Card Widget
 class _MenuCard extends StatelessWidget {
   final String title;
-  final String subtitle;
   final IconData icon;
-  final Color iconColor;
-  final Color? bgColor;
-  final Gradient? gradient;
-  final Color? textColor;
-  final VoidCallback onTap;
+  final Color color;
+  final Widget page;
 
   const _MenuCard({
     required this.title,
-    required this.subtitle,
     required this.icon,
-    required this.iconColor,
-    required this.onTap,
-    this.bgColor,
-    this.gradient,
-    this.textColor,
+    required this.color,
+    required this.page,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: bgColor,
-        gradient: gradient,
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      elevation: 2,
+      shadowColor: Colors.grey.withOpacity(0.1),
+      child: InkWell(
+        onTap: () => _handleTap(context),
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
-          borderRadius: BorderRadius.circular(20),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: gradient != null
-                        ? Colors.white.withOpacity(0.2)
-                        : iconColor.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                  child: Icon(icon, color: iconColor, size: 28),
-                ),
-                const SizedBox(width: 20),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: textColor ?? Colors.grey.shade800,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color:
-                              textColor?.withOpacity(0.8) ??
-                              Colors.grey.shade500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  color: textColor?.withOpacity(0.7) ?? Colors.grey.shade300,
-                  size: 18,
-                ),
-              ],
-            ),
-          ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _buildIconContainer(),
+            const SizedBox(height: 15),
+            _buildTitleText(),
+          ],
         ),
+      ),
+    );
+  }
+
+  void _handleTap(BuildContext context) {
+    HapticFeedback.mediumImpact();
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+  }
+
+  Widget _buildIconContainer() {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, size: 34, color: color),
+    );
+  }
+
+  Widget _buildTitleText() {
+    return Text(
+      title,
+      style: TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.bold,
+        color: Colors.grey[800],
       ),
     );
   }

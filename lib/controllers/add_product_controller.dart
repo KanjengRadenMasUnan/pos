@@ -6,16 +6,17 @@ import '../services/sound_service.dart';
 class AddProductController extends ChangeNotifier {
   final ApiService _api = ApiService();
 
+  // Text Editing Controllers
   final TextEditingController nameController = TextEditingController();
   final TextEditingController priceController = TextEditingController();
   final TextEditingController stockController = TextEditingController();
   final TextEditingController codeController = TextEditingController();
 
+  // State Variables
   bool isLoading = false;
-  String? get scannedBarcode =>
-      codeController.text.trim().isEmpty ? null : codeController.text.trim();
   String selectedCategory = "Umum";
 
+  // Categories List
   final List<String> categories = [
     "Umum",
     "Kabel Data",
@@ -31,6 +32,11 @@ class AddProductController extends ChangeNotifier {
     "Service",
   ];
 
+  // Computed Properties
+  String? get scannedBarcode =>
+      codeController.text.trim().isEmpty ? null : codeController.text.trim();
+
+  // Category Management
   void setCategory(String? newVal) {
     if (newVal != null) {
       selectedCategory = newVal;
@@ -38,14 +44,10 @@ class AddProductController extends ChangeNotifier {
     }
   }
 
+  // Product Operations
   Future<Product?> saveProduct(BuildContext context) async {
     if (nameController.text.isEmpty || priceController.text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Nama dan Harga wajib diisi!"),
-          backgroundColor: Colors.red,
-        ),
-      );
+      _showValidationError(context);
       return null;
     }
 
@@ -53,51 +55,55 @@ class AddProductController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      int harga = int.parse(priceController.text.replaceAll('.', ''));
-      int stok = stockController.text.isEmpty
-          ? 0
-          : int.parse(stockController.text.replaceAll('.', ''));
-
-      String? kodeKirim = codeController.text.trim().isEmpty
-          ? null
-          : codeController.text.trim();
-
-      Product? result = await _api.addProduct(
-        nameController.text,
-        harga,
-        stok,
-        selectedCategory,
-        code: kodeKirim, // <--- Kuncinya di sini
-      );
+      final product = await _createAndSendProduct();
 
       isLoading = false;
       notifyListeners();
 
-      if (result != null) {
+      if (product != null) {
         _clearForm();
-        return result;
+        return product;
       }
       return null;
     } catch (e) {
-      isLoading = false;
-      notifyListeners();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Gagal: ${e.toString()}"),
-          backgroundColor: Colors.red,
-        ),
-      );
+      _handleError(context, e);
       return null;
     }
   }
 
+  Future<Product?> _createAndSendProduct() async {
+    final harga = int.parse(priceController.text.replaceAll('.', ''));
+    final stok = stockController.text.isEmpty
+        ? 0
+        : int.parse(stockController.text.replaceAll('.', ''));
+
+    final kodeKirim = codeController.text.trim().isEmpty
+        ? null
+        : codeController.text.trim();
+
+    return await _api.addProduct(
+      nameController.text,
+      harga,
+      stok,
+      selectedCategory,
+      code: kodeKirim,
+    );
+  }
+
+  // Form Operations
   void fillFormFromExisting(Product product) {
     nameController.text = product.name;
     priceController.text = product.price.toString();
     stockController.text = product.stock.toString();
     codeController.text = product.code;
 
-    String incoming = product.category.trim().toLowerCase();
+    _setCategoryFromProduct(product);
+    notifyListeners();
+  }
+
+  void _setCategoryFromProduct(Product product) {
+    final incoming = product.category.trim().toLowerCase();
+
     try {
       selectedCategory = categories.firstWhere(
         (cat) =>
@@ -107,10 +113,9 @@ class AddProductController extends ChangeNotifier {
     } catch (_) {
       selectedCategory = "Umum";
     }
-
-    notifyListeners();
   }
 
+  // Barcode Operations
   void setScannedCode(String code) {
     codeController.text = code;
     SoundService.playBeep();
@@ -122,19 +127,43 @@ class AddProductController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Form Management
   void _clearForm() {
     nameController.clear();
     priceController.clear();
     stockController.clear();
     codeController.clear();
-    codeController.clear();
     selectedCategory = "Umum";
     notifyListeners();
   }
 
+  // Search Functionality
   Future<List<Product>> searchProducts(String query) =>
       _api.searchProducts(query);
 
+  // Error Handling
+  void _showValidationError(BuildContext context) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text("Nama dan Harga wajib diisi!"),
+        backgroundColor: Colors.red,
+      ),
+    );
+  }
+
+  void _handleError(BuildContext context, Object error) {
+    isLoading = false;
+    notifyListeners();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text("Gagal: ${error.toString()}"),
+        backgroundColor: Colors.red,
+      ),
+    );
+  }
+
+  // Cleanup
   @override
   void dispose() {
     nameController.dispose();

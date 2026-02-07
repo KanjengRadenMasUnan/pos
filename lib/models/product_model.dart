@@ -1,4 +1,5 @@
 class Product {
+  // Properties
   final int id;
   final String code;
   final String name;
@@ -6,6 +7,7 @@ class Product {
   final int stock;
   final String category;
 
+  // Constructor
   Product({
     required this.id,
     required this.code,
@@ -15,7 +17,7 @@ class Product {
     required this.category,
   });
 
-  // Factory untuk mengubah JSON dari API menjadi Object Product
+  // Factory Constructor: Convert JSON from API to Product Object
   factory Product.fromJson(Map<String, dynamic> json) {
     return Product(
       id: json['id'] is int ? json['id'] : int.parse(json['id'].toString()),
@@ -31,7 +33,7 @@ class Product {
     );
   }
 
-  // Opsional: Method untuk mengubah Object ke JSON (jika butuh kirim balik ke API)
+  // Method: Convert Product Object to JSON (for sending back to API)
   Map<String, dynamic> toJson() {
     return {
       'id': id,

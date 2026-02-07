@@ -5,20 +5,20 @@ import '../services/pdf_service.dart';
 import '../models/product_model.dart';
 
 class BulkPrintController extends ChangeNotifier {
+  // Services
   final ApiService _api = ApiService();
   final PdfService _pdfService = PdfService();
 
-  // --- State ---
+  // State Variables
   List<Product> _allProducts = [];
   List<Product> filteredProducts = [];
   bool isLoading = true;
 
-  // Key: Product ID, Value: Jumlah Cetak
-  // Contoh: { 101: 5, 102: 10 } -> ID 101 cetak 5 lembar
+  // Print Quantities: Key = Product ID, Value = Jumlah Cetak
+  // Contoh: {101: 5, 102: 10} -> ID 101 cetak 5 lembar, ID 102 cetak 10 lembar
   Map<int, int> printQuantities = {};
 
-  // --- Logic ---
-
+  // Data Loading
   void loadProducts() async {
     isLoading = true;
     notifyListeners();
@@ -30,18 +30,19 @@ class BulkPrintController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Search Functionality
   void search(String query) {
     if (query.isEmpty) {
       filteredProducts = _allProducts;
     } else {
-      filteredProducts = _allProducts.where((p) {
-        return p.name.toLowerCase().contains(query.toLowerCase());
+      filteredProducts = _allProducts.where((product) {
+        return product.name.toLowerCase().contains(query.toLowerCase());
       }).toList();
     }
     notifyListeners();
   }
 
-  // Tambah Qty Cetak
+  // Quantity Management
   void incrementQty(int productId) {
     HapticFeedback.lightImpact();
     int current = printQuantities[productId] ?? 0;
@@ -49,7 +50,6 @@ class BulkPrintController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Kurang Qty Cetak
   void decrementQty(int productId) {
     int current = printQuantities[productId] ?? 0;
     if (current > 0) {
@@ -59,7 +59,7 @@ class BulkPrintController extends ChangeNotifier {
     }
   }
 
-  // Hitung Total Lembar (Untuk UI di bawah)
+  // Calculations
   int getTotalStickers() {
     int total = 0;
     printQuantities.forEach((key, value) {
@@ -68,44 +68,56 @@ class BulkPrintController extends ChangeNotifier {
     return total;
   }
 
-  // Eksekusi Cetak PDF
+  // Print Execution
   Future<void> printSelected(BuildContext context) async {
-    int total = getTotalStickers();
+    final total = getTotalStickers();
     if (total == 0) return;
 
     isLoading = true;
     notifyListeners();
 
     try {
-      List<Product> itemsToPrint = [];
+      final itemsToPrint = _prepareItemsForPrinting();
 
-      // Konversi Map ID -> List Object Product yang diulang-ulang
-      printQuantities.forEach((productId, qty) {
-        if (qty > 0) {
-          try {
-            Product p = _allProducts.firstWhere(
-              (element) => element.id == productId,
-            );
-            for (int i = 0; i < qty; i++) {
-              itemsToPrint.add(p);
-            }
-          } catch (e) {
-            print("Skip: ID $productId tidak ditemukan.");
-          }
-        }
-      });
+      if (itemsToPrint.isEmpty) {
+        throw Exception("List kosong.");
+      }
 
-      if (itemsToPrint.isEmpty) throw Exception("List kosong.");
-
-      // Panggil PDF Service
       await _pdfService.printBulkLabels(itemsToPrint);
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text("Gagal: $e"), backgroundColor: Colors.red),
-      );
+    } catch (error) {
+      _showPrintError(context, error);
     } finally {
       isLoading = false;
       notifyListeners();
     }
+  }
+
+  List<Product> _prepareItemsForPrinting() {
+    final List<Product> itemsToPrint = [];
+
+    printQuantities.forEach((productId, quantity) {
+      if (quantity > 0) {
+        try {
+          final product = _allProducts.firstWhere(
+            (element) => element.id == productId,
+          );
+
+          // Tambahkan produk sebanyak quantity yang diminta
+          for (int i = 0; i < quantity; i++) {
+            itemsToPrint.add(product);
+          }
+        } catch (error) {
+          print("Skip: ID $productId tidak ditemukan.");
+        }
+      }
+    });
+
+    return itemsToPrint;
+  }
+
+  void _showPrintError(BuildContext context, Object error) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text("Gagal: $error"), backgroundColor: Colors.red),
+    );
   }
 }
