@@ -12,13 +12,17 @@ class SettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey[50],
-      appBar: _buildAppBar(),
-      body: _buildContent(context),
+      appBar: _AppBar(),
+      body: const _Body(),
     );
   }
+}
 
-  // AppBar Builder
-  AppBar _buildAppBar() {
+// --- APP BAR ---
+
+class _AppBar extends StatelessWidget implements PreferredSizeWidget {
+  @override
+  Widget build(BuildContext context) {
     return AppBar(
       title: const Text("Pengaturan"),
       backgroundColor: Colors.white,
@@ -27,52 +31,43 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
-  // Main Content Builder
-  Widget _buildContent(BuildContext context) {
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+}
+
+// --- MAIN CONTENT ---
+
+class _Body extends StatelessWidget {
+  const _Body();
+
+  @override
+  Widget build(BuildContext context) {
     return ListView(
       children: [
         const SizedBox(height: 20),
-        _buildConnectionSection(context),
-        const Divider(height: 40),
-        _buildAccountSection(context),
-      ],
-    );
-  }
 
-  // Connection Section
-  Widget _buildConnectionSection(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionHeader("KONEKSI & PERANGKAT"),
-        _buildMenuTile(
-          context,
+        // Section: Koneksi
+        const _SectionHeader(title: "KONEKSI & PERANGKAT"),
+        _MenuTile(
           icon: Icons.cloud_queue,
           title: "Alamat IP Server",
           subtitle: "Atur alamat API backend",
           color: Colors.blue,
           onTap: () => _showUrlSettingDialog(context),
         ),
-        _buildMenuTile(
-          context,
+        _MenuTile(
           icon: Icons.print,
           title: "Printer Thermal",
           subtitle: "Cek koneksi bluetooth printer",
           color: Colors.orange,
           onTap: () => _showPrinterComingSoon(context),
         ),
-      ],
-    );
-  }
 
-  // Account Section
-  Widget _buildAccountSection(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionHeader("AKUN & APLIKASI"),
-        _buildMenuTile(
-          context,
+        const Divider(height: 40),
+
+        // Section: Akun
+        const _SectionHeader(title: "AKUN & APLIKASI"),
+        _MenuTile(
           icon: Icons.logout,
           title: "Keluar Aplikasi",
           subtitle: "Tutup sesi dan keluar",
@@ -82,9 +77,16 @@ class SettingsPage extends StatelessWidget {
       ],
     );
   }
+}
 
-  // Helper Widgets
-  Widget _buildSectionHeader(String title) {
+// --- REUSABLE COMPONENTS ---
+
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  const _SectionHeader({required this.title});
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       child: Text(
@@ -93,23 +95,42 @@ class SettingsPage extends StatelessWidget {
           color: Colors.grey[600],
           fontWeight: FontWeight.bold,
           fontSize: 12,
+          letterSpacing: 1.1,
         ),
       ),
     );
   }
+}
 
-  Widget _buildMenuTile(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
+class _MenuTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _MenuTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       color: Colors.white,
       child: ListTile(
-        leading: _buildMenuIcon(icon, color),
+        onTap: onTap,
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.1),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: color),
+        ),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
         subtitle: Text(subtitle, style: const TextStyle(fontSize: 12)),
         trailing: const Icon(
@@ -117,42 +138,20 @@ class SettingsPage extends StatelessWidget {
           size: 14,
           color: Colors.grey,
         ),
-        onTap: onTap,
       ),
     );
   }
+}
 
-  Widget _buildMenuIcon(IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        shape: BoxShape.circle,
-      ),
-      child: Icon(icon, color: color),
-    );
-  }
+// --- DIALOGS & LOGIC HELPERS ---
 
-  // Dialogs
-  void _showUrlSettingDialog(BuildContext context) {
-    final apiService = ApiService();
-    final textController = TextEditingController(
-      text: apiService.currentBaseUrl,
-    );
+void _showUrlSettingDialog(BuildContext context) {
+  final apiService = ApiService();
+  final textController = TextEditingController(text: apiService.currentBaseUrl);
 
-    showDialog(
-      context: context,
-      builder: (context) =>
-          _buildUrlDialog(context, apiService, textController),
-    );
-  }
-
-  AlertDialog _buildUrlDialog(
-    BuildContext context,
-    ApiService apiService,
-    TextEditingController textController,
-  ) {
-    return AlertDialog(
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
       title: const Text("Konfigurasi Server"),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -164,6 +163,7 @@ class SettingsPage extends StatelessWidget {
           const SizedBox(height: 15),
           TextField(
             controller: textController,
+            autofocus: true,
             decoration: const InputDecoration(
               labelText: "Base URL",
               hintText: "http://192.168.1.XX:8000/api",
@@ -179,57 +179,44 @@ class SettingsPage extends StatelessWidget {
           child: const Text("Batal"),
         ),
         ElevatedButton(
-          onPressed: () => _handleUrlSave(context, textController.text.trim()),
+          onPressed: () async {
+            final url = textController.text.trim();
+            if (url.isEmpty) return;
+
+            await apiService.updateBaseUrl(url);
+            if (context.mounted) {
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text("✅ URL Berhasil diperbarui: $url"),
+                  backgroundColor: Colors.green,
+                ),
+              );
+              context.read<ServerStatusController>().checkStatus();
+            }
+          },
           child: const Text("SIMPAN"),
         ),
       ],
-    );
-  }
+    ),
+  );
+}
 
-  Future<void> _handleUrlSave(BuildContext context, String url) async {
-    if (url.isEmpty) return;
+void _showPrinterComingSoon(BuildContext context) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text("Fitur Printer Thermal akan segera hadir."),
+      behavior: SnackBarBehavior.floating,
+    ),
+  );
+}
 
-    final apiService = ApiService();
-    await apiService.updateBaseUrl(url);
-
-    if (context.mounted) {
-      Navigator.pop(context);
-      _showUrlSuccessMessage(context, url);
-      _refreshServerStatus(context);
-    }
-  }
-
-  void _showUrlSuccessMessage(BuildContext context, String url) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text("✅ URL Server: $url"),
-        backgroundColor: Colors.green,
-      ),
-    );
-  }
-
-  void _refreshServerStatus(BuildContext context) {
-    final statusController = context.read<ServerStatusController>();
-    statusController.checkStatus();
-  }
-
-  void _showPrinterComingSoon(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text("Menu Printer akan segera hadir.")),
-    );
-  }
-
-  void _showLogoutConfirm(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => _buildLogoutDialog(context),
-    );
-  }
-
-  AlertDialog _buildLogoutDialog(BuildContext context) {
-    return AlertDialog(
+void _showLogoutConfirm(BuildContext context) {
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
       title: const Text("Konfirmasi"),
-      content: const Text("Yakin ingin keluar aplikasi?"),
+      content: const Text("Yakin ingin keluar dari aplikasi?"),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
@@ -237,16 +224,16 @@ class SettingsPage extends StatelessWidget {
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-          onPressed: () => _handleLogout(context),
+          onPressed: () {
+            if (Theme.of(context).platform == TargetPlatform.android) {
+              SystemNavigator.pop();
+            } else {
+              Navigator.pop(context);
+            }
+          },
           child: const Text("KELUAR", style: TextStyle(color: Colors.white)),
         ),
       ],
-    );
-  }
-
-  void _handleLogout(BuildContext context) {
-    if (Theme.of(context).platform == TargetPlatform.android) {
-      SystemNavigator.pop();
-    }
-  }
+    ),
+  );
 }

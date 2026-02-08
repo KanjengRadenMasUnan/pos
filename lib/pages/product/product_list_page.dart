@@ -46,7 +46,7 @@ class _ProductListPageState extends State<ProductListPage> {
   }
 }
 
-/* ================= APP BAR ================= */
+// --- APP BAR ---
 
 class _ProductListAppBar extends StatelessWidget
     implements PreferredSizeWidget {
@@ -70,7 +70,7 @@ class _ProductListAppBar extends StatelessWidget
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 }
 
-/* ================= BODY ================= */
+// --- MAIN BODY STRUCTURE ---
 
 class _Body extends StatelessWidget {
   const _Body();
@@ -85,8 +85,6 @@ class _Body extends StatelessWidget {
     );
   }
 }
-
-/* ================= HEADER ================= */
 
 class _HeaderSection extends StatelessWidget {
   const _HeaderSection();
@@ -112,7 +110,7 @@ class _HeaderSection extends StatelessWidget {
   }
 }
 
-/* ================= LIST ================= */
+// --- PRODUCT LIST & ANIMATION ---
 
 class _ProductList extends StatelessWidget {
   const _ProductList();
@@ -162,30 +160,7 @@ class _ProductList extends StatelessWidget {
   }
 }
 
-/* ================= STATES ================= */
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.search_off_rounded, size: 60, color: Colors.grey[300]),
-          const SizedBox(height: 10),
-          Text(
-            "Barang tidak ditemukan",
-            style: TextStyle(color: Colors.grey[500]),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/* ================= SEARCH ================= */
+// --- SEARCH & FILTERS ---
 
 class _SearchBar extends StatelessWidget {
   const _SearchBar();
@@ -212,8 +187,6 @@ class _SearchBar extends StatelessWidget {
     );
   }
 }
-
-/* ================= FILTER ================= */
 
 class _CategoryFilter extends StatelessWidget {
   const _CategoryFilter();
@@ -252,7 +225,7 @@ class _CategoryFilter extends StatelessWidget {
   }
 }
 
-/* ================= SORT ================= */
+// --- ACTIONS & COMPONENTS ---
 
 class _SortButton extends StatelessWidget {
   const _SortButton();
@@ -273,8 +246,6 @@ class _SortButton extends StatelessWidget {
     );
   }
 }
-
-/* ================= ADD ================= */
 
 class _AddButton extends StatelessWidget {
   const _AddButton();
@@ -297,8 +268,6 @@ class _AddButton extends StatelessWidget {
   }
 }
 
-/* ================= CARD ================= */
-
 class _ProductCard extends StatelessWidget {
   final Product product;
   final VoidCallback onEdit;
@@ -312,39 +281,80 @@ class _ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool isStockLow = product.stock <= 5;
+
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
+      elevation: 2,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(color: Colors.grey.shade200),
       ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(10),
-        leading: CircleAvatar(
-          backgroundColor: AppTheme.primaryColor.withOpacity(0.1),
-          child: Text(
-            product.name[0].toUpperCase(),
-            style: TextStyle(color: AppTheme.primaryColor),
-          ),
-        ),
-        title: Text(
-          product.name,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Text(CurrencyFormat.convertToIdr(product.price, 0)),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
+      child: Padding(
+        padding: const EdgeInsets.all(12.0),
+        child: Row(
           children: [
-            IconButton(
-              icon: const Icon(Icons.edit, color: Colors.blue),
-              onPressed: onEdit,
+            CircleAvatar(
+              radius: 25,
+              backgroundColor: AppTheme.primaryColor.withOpacity(0.1),
+              child: Text(
+                product.name.isNotEmpty ? product.name[0].toUpperCase() : '?',
+                style: const TextStyle(
+                  color: AppTheme.primaryColor,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 20,
+                ),
+              ),
             ),
-            IconButton(
-              icon: const Icon(Icons.delete, color: Colors.red),
-              onPressed: onDelete,
+            const SizedBox(width: 15),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    product.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    CurrencyFormat.convertToIdr(product.price, 0),
+                    style: const TextStyle(
+                      color: AppTheme.primaryColor,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.inventory_2_outlined,
+                        size: 14,
+                        color: isStockLow ? Colors.red : Colors.grey[600],
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        "Stok: ${product.stock}",
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: isStockLow ? Colors.red : Colors.grey[600],
+                          fontWeight: isStockLow
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
+            _CardActions(onEdit: onEdit, onDelete: onDelete),
           ],
         ),
       ),
@@ -352,7 +362,72 @@ class _ProductCard extends StatelessWidget {
   }
 }
 
-/* ================= DIALOGS ================= */
+class _CardActions extends StatelessWidget {
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+  const _CardActions({required this.onEdit, required this.onDelete});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _ActionButton(icon: Icons.edit, color: Colors.blue, onTap: onEdit),
+        const SizedBox(height: 8),
+        _ActionButton(icon: Icons.delete, color: Colors.red, onTap: onDelete),
+      ],
+    );
+  }
+}
+
+class _ActionButton extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _ActionButton({
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(icon, color: color, size: 20),
+      ),
+    );
+  }
+}
+
+// --- DIALOGS & FORMS ---
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.search_off_rounded, size: 60, color: Colors.grey[300]),
+          const SizedBox(height: 10),
+          Text(
+            "Barang tidak ditemukan",
+            style: TextStyle(color: Colors.grey[500]),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _DeleteDialog {
   static void show(
@@ -396,7 +471,6 @@ class _EditDialog {
     ProductListController controller,
   ) {
     controller.prepareEdit(product);
-
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
@@ -437,6 +511,7 @@ class _EditForm extends StatelessWidget {
   Widget build(BuildContext context) {
     return SingleChildScrollView(
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
             controller: controller.nameEditCtrl,

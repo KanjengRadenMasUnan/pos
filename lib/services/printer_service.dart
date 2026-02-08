@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 import '../models/cart_item_model.dart';
 
 class PrinterService {
+  // --- CONNECTION METHODS ---
+
   Future<bool> checkConnection() async {
     return await PrintBluetoothThermal.bluetoothEnabled;
   }
@@ -24,6 +26,8 @@ class PrinterService {
       return false;
     }
   }
+
+  // --- PRINTING EXECUTION ---
 
   Future<void> printStruk(
     String invoice,
@@ -45,6 +49,8 @@ class PrinterService {
     await PrintBluetoothThermal.writeBytes(bytes);
   }
 
+  // --- TICKET GENERATION LOGIC ---
+
   Future<List<int>> _generateTicket({
     required String invoice,
     required List<CartItem> items,
@@ -60,22 +66,20 @@ class PrinterService {
       decimalDigits: 0,
     );
 
+    // Build Sequence
     bytes.addAll(_buildHeader(generator));
-
     bytes.addAll(_buildInvoiceInfo(generator, invoice));
-
     bytes.addAll(_buildItemsList(generator, items));
-
     bytes.addAll(_buildTotalSection(generator, currencyFormatter, total));
-
     bytes.addAll(_buildFooter(generator));
 
     return bytes;
   }
 
+  // --- COMPONENT BUILDERS ---
+
   List<int> _buildHeader(Generator generator) {
     final bytes = <int>[];
-
     bytes.addAll(
       generator.text(
         'NANDA CELL',
@@ -87,43 +91,34 @@ class PrinterService {
         ),
       ),
     );
-
     bytes.addAll(
       generator.text(
         'Pusat Accessories & Service',
         styles: const PosStyles(align: PosAlign.center),
       ),
     );
-
     bytes.addAll(generator.hr());
-
     return bytes;
   }
 
   List<int> _buildInvoiceInfo(Generator generator, String invoice) {
     final bytes = <int>[];
-
     bytes.addAll(generator.text('No: $invoice'));
-
     bytes.addAll(
       generator.text(
         'Tgl: ${DateFormat('dd-MM-yyyy HH:mm').format(DateTime.now())}',
       ),
     );
-
     bytes.addAll(generator.hr());
-
     return bytes;
   }
 
   List<int> _buildItemsList(Generator generator, List<CartItem> items) {
     final bytes = <int>[];
-
     for (final item in items) {
       bytes.addAll(
         generator.text(item.product.name, styles: const PosStyles(bold: true)),
       );
-
       bytes.addAll(
         generator.row([
           PosColumn(text: '${item.qty} x ${item.product.price}', width: 7),
@@ -135,9 +130,7 @@ class PrinterService {
         ]),
       );
     }
-
     bytes.addAll(generator.hr());
-
     return bytes;
   }
 
@@ -147,7 +140,6 @@ class PrinterService {
     int total,
   ) {
     final bytes = <int>[];
-
     bytes.addAll(
       generator.row([
         PosColumn(
@@ -166,25 +158,20 @@ class PrinterService {
         ),
       ]),
     );
-
     bytes.addAll(generator.hr());
-
     return bytes;
   }
 
   List<int> _buildFooter(Generator generator) {
     final bytes = <int>[];
-
     bytes.addAll(
       generator.text(
         'Terima Kasih',
         styles: const PosStyles(align: PosAlign.center),
       ),
     );
-
     bytes.addAll(generator.feed(2));
     bytes.addAll(generator.cut());
-
     return bytes;
   }
 }

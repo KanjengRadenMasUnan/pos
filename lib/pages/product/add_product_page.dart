@@ -7,6 +7,7 @@ import '../../controllers/add_product_controller.dart';
 import '../../models/product_model.dart';
 import '../../services/pdf_service.dart';
 import '../../services/security_service.dart';
+import '../../config/app_theme.dart'; // Pastikan import ini ada untuk warna tombol
 
 class AddProductPage extends StatelessWidget {
   const AddProductPage({super.key});
@@ -289,6 +290,10 @@ class _SaveButton extends StatelessWidget {
       width: double.infinity,
       height: 55,
       child: ElevatedButton(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppTheme.primaryColor, // Gunakan warna tema
+          foregroundColor: Colors.white,
+        ),
         onPressed: controller.isLoading
             ? null
             : () => _handleSave(context, controller),
@@ -296,7 +301,7 @@ class _SaveButton extends StatelessWidget {
             ? const CircularProgressIndicator(color: Colors.white)
             : const Text(
                 "SIMPAN BARANG",
-                style: TextStyle(fontWeight: FontWeight.bold),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
       ),
     );
@@ -335,40 +340,126 @@ void _openScanner(BuildContext context, AddProductController controller) {
   );
 }
 
-/* ================= QR DIALOG ================= */
+/* ================= QR DIALOG (YANG DIPERBAIKI) ================= */
 
 void _showQrDialog(BuildContext context, Product product) {
   final pdfService = PdfService();
 
   showDialog(
     context: context,
-    builder: (_) => AlertDialog(
-      title: const Text("Berhasil Disimpan"),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          QrImageView(
-            data: SecurityService.encryptData(product.code),
-            size: 180,
-          ),
-          const SizedBox(height: 10),
-          Text(
-            product.name,
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-        ],
+    // Menggunakan Dialog biasa (bukan AlertDialog) agar tidak error layout
+    builder: (_) => Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      backgroundColor: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(25),
+        child: Column(
+          mainAxisSize: MainAxisSize.min, // Agar dialog tidak memenuhi layar
+          children: [
+            // Icon Sukses
+            Container(
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                color: Colors.green.withOpacity(0.1),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.check_rounded,
+                color: Colors.green,
+                size: 40,
+              ),
+            ),
+            const SizedBox(height: 15),
+
+            // Judul
+            const Text(
+              "Produk Tersimpan",
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              "Barcode otomatis dibuat untuk:",
+              style: TextStyle(color: Colors.grey[600], fontSize: 12),
+            ),
+            const SizedBox(height: 20),
+
+            // Container QR Code
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.grey.shade200),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: SizedBox(
+                height: 160,
+                width: 160,
+                child: QrImageView(
+                  data: SecurityService.encryptData(product.code),
+                  size: 160,
+                  backgroundColor: Colors.white,
+                ),
+              ),
+            ),
+            const SizedBox(height: 15),
+
+            // Nama Produk
+            Text(
+              product.name,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
+            const SizedBox(height: 4),
+
+            Text(
+              product.code,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.grey[600],
+                fontSize: 14,
+                fontFamily: 'monospace', // Font seperti kode komputer
+                letterSpacing: 1,
+              ),
+            ),
+
+            const SizedBox(height: 25),
+
+            // Tombol Aksi
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    child: const Text("Tutup"),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () =>
+                        pdfService.printWithDialog(context, product),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primaryColor,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    icon: const Icon(Icons.print_rounded, size: 18),
+                    label: const Text("Cetak"),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text("Tutup"),
-        ),
-        ElevatedButton.icon(
-          icon: const Icon(Icons.print),
-          label: const Text("Cetak Stiker"),
-          onPressed: () => pdfService.printWithDialog(context, product),
-        ),
-      ],
     ),
   );
 }

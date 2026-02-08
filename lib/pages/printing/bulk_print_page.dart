@@ -30,7 +30,7 @@ class BulkPrintPage extends StatelessWidget {
   }
 }
 
-/* ================= SEARCH BAR ================= */
+// --- SEARCH SECTION ---
 
 class _SearchBar extends StatelessWidget {
   @override
@@ -53,7 +53,7 @@ class _SearchBar extends StatelessWidget {
   }
 }
 
-/* ================= PRODUCT LIST ================= */
+// --- PRODUCT LIST SECTION ---
 
 class _ProductList extends StatelessWidget {
   @override
@@ -98,11 +98,10 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-/* ================= PRODUCT ITEM ================= */
+// --- ITEM COMPONENTS ---
 
 class _ProductItem extends StatelessWidget {
   final Product product;
-
   const _ProductItem({required this.product});
 
   @override
@@ -144,7 +143,6 @@ class _ProductItem extends StatelessWidget {
 
 class _ProductInfo extends StatelessWidget {
   final Product product;
-
   const _ProductInfo({required this.product});
 
   @override
@@ -197,7 +195,7 @@ class _QuantityControl extends StatelessWidget {
   }
 }
 
-/* ================= BOTTOM BAR ================= */
+// --- BOTTOM ACTION BAR ---
 
 class _BottomBar extends StatelessWidget {
   @override

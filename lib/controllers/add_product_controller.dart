@@ -7,11 +7,13 @@ import '../services/sound_service.dart';
 class AddProductController extends ChangeNotifier {
   final ApiService _api = ApiService();
 
+  // --- Controllers ---
   final TextEditingController nameController = TextEditingController();
   final TextEditingController priceController = TextEditingController();
   final TextEditingController stockController = TextEditingController();
   final TextEditingController codeController = TextEditingController();
 
+  // --- State Variables ---
   bool isLoading = false;
   String selectedCategory = 'Umum';
 
@@ -30,11 +32,13 @@ class AddProductController extends ChangeNotifier {
     'Service',
   ];
 
+  // --- Getters ---
   String? get scannedBarcode {
     final value = codeController.text.trim();
     return value.isEmpty ? null : value;
   }
 
+  // --- Public Methods (Logic) ---
   void setCategory(String? newVal) {
     if (newVal == null) return;
     selectedCategory = newVal;
@@ -68,6 +72,32 @@ class AddProductController extends ChangeNotifier {
     }
   }
 
+  void fillFormFromExisting(Product product) {
+    nameController.text = product.name;
+    priceController.text = product.price.toString();
+    stockController.text = product.stock.toString();
+    codeController.text = product.code;
+
+    _setCategoryFromProduct(product);
+    notifyListeners();
+  }
+
+  void setScannedCode(String code) {
+    codeController.text = code;
+    SoundService.playBeep();
+    notifyListeners();
+  }
+
+  void resetScan() {
+    codeController.clear();
+    notifyListeners();
+  }
+
+  Future<List<Product>> searchProducts(String query) {
+    return _api.searchProducts(query);
+  }
+
+  // --- Private Helper Methods ---
   Future<Product?> _createAndSendProduct() async {
     final harga = int.parse(priceController.text.replaceAll('.', ''));
     final stok = stockController.text.isEmpty
@@ -87,16 +117,6 @@ class AddProductController extends ChangeNotifier {
     );
   }
 
-  void fillFormFromExisting(Product product) {
-    nameController.text = product.name;
-    priceController.text = product.price.toString();
-    stockController.text = product.stock.toString();
-    codeController.text = product.code;
-
-    _setCategoryFromProduct(product);
-    notifyListeners();
-  }
-
   void _setCategoryFromProduct(Product product) {
     final incoming = product.category.trim().toLowerCase();
 
@@ -111,17 +131,6 @@ class AddProductController extends ChangeNotifier {
     }
   }
 
-  void setScannedCode(String code) {
-    codeController.text = code;
-    SoundService.playBeep();
-    notifyListeners();
-  }
-
-  void resetScan() {
-    codeController.clear();
-    notifyListeners();
-  }
-
   void _clearForm() {
     nameController.clear();
     priceController.clear();
@@ -129,10 +138,6 @@ class AddProductController extends ChangeNotifier {
     codeController.clear();
     selectedCategory = 'Umum';
     notifyListeners();
-  }
-
-  Future<List<Product>> searchProducts(String query) {
-    return _api.searchProducts(query);
   }
 
   void _showValidationError(BuildContext context) {

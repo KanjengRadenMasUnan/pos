@@ -9,22 +9,29 @@ class BulkPrintController extends ChangeNotifier {
   final ApiService _api = ApiService();
   final PdfService _pdfService = PdfService();
 
+  // --- Data State ---
   List<Product> _allProducts = [];
   List<Product> filteredProducts = [];
-
   bool isLoading = true;
 
+  /// Menyimpan jumlah cetak dengan format: {productId: quantity}
   Map<int, int> printQuantities = {};
 
-  void loadProducts() async {
+  // --- Core Methods ---
+
+  Future<void> loadProducts() async {
     isLoading = true;
     notifyListeners();
 
-    _allProducts = await _api.getAllProducts();
-    filteredProducts = _allProducts;
-
-    isLoading = false;
-    notifyListeners();
+    try {
+      _allProducts = await _api.getAllProducts();
+      filteredProducts = _allProducts;
+    } catch (e) {
+      // Anda bisa menambahkan penanganan error di sini jika perlu
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
   }
 
   void search(String query) {
@@ -38,9 +45,10 @@ class BulkPrintController extends ChangeNotifier {
           )
           .toList();
     }
-
     notifyListeners();
   }
+
+  // --- Quantity Management ---
 
   void incrementQty(int productId) {
     HapticFeedback.lightImpact();
@@ -61,13 +69,13 @@ class BulkPrintController extends ChangeNotifier {
 
   int getTotalStickers() {
     int total = 0;
-
     printQuantities.forEach((_, value) {
       total += value;
     });
-
     return total;
   }
+
+  // --- Printing Logic ---
 
   Future<void> printSelected(BuildContext context) async {
     final total = getTotalStickers();
@@ -92,6 +100,8 @@ class BulkPrintController extends ChangeNotifier {
     }
   }
 
+  // --- Private Helpers ---
+
   List<Product> _prepareItemsForPrinting() {
     final List<Product> itemsToPrint = [];
 
@@ -106,7 +116,9 @@ class BulkPrintController extends ChangeNotifier {
         for (int i = 0; i < quantity; i++) {
           itemsToPrint.add(product);
         }
-      } catch (_) {}
+      } catch (_) {
+        // Melewati produk jika tidak ditemukan di list utama
+      }
     });
 
     return itemsToPrint;

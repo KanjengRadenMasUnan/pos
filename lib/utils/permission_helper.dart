@@ -1,5 +1,4 @@
 import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:device_info_plus/device_info_plus.dart';
@@ -9,8 +8,8 @@ class PermissionHelper {
   // Public Methods
   // ====================
 
-  /// Requests all necessary permissions for the app to function properly
-  /// Shows settings dialog if any permission is permanently denied
+  /// Meminta semua izin yang diperlukan agar aplikasi berfungsi optimal.
+  /// Menampilkan dialog jika izin ditolak secara permanen.
   static Future<void> requestAppPermissions(BuildContext context) async {
     final permissions = await _getRequiredPermissions();
     final statuses = await permissions.request();
@@ -24,7 +23,7 @@ class PermissionHelper {
   // Private Helpers
   // ====================
 
-  /// Determines which permissions are required based on platform and OS version
+  /// Menentukan izin apa saja yang diperlukan berdasarkan platform dan versi OS.
   static Future<List<Permission>> _getRequiredPermissions() async {
     final permissions = <Permission>[Permission.camera];
 
@@ -37,7 +36,7 @@ class PermissionHelper {
     return permissions;
   }
 
-  /// Adds Android-specific permissions based on SDK version
+  /// Menambahkan izin spesifik Android berdasarkan versi SDK.
   static Future<void> _addAndroidPermissions(
     List<Permission> permissions,
   ) async {
@@ -45,66 +44,59 @@ class PermissionHelper {
     final isAndroid12OrHigher = androidInfo.version.sdkInt >= 31;
 
     if (isAndroid12OrHigher) {
+      // Android 12+ memerlukan izin Bluetooth eksplisit
       permissions.addAll([
         Permission.bluetoothScan,
         Permission.bluetoothConnect,
       ]);
     } else {
+      // Android 11 kebawah memerlukan izin Lokasi untuk scan Bluetooth
       permissions.add(Permission.location);
     }
   }
 
-  /// Adds iOS-specific permissions
+  /// Menambahkan izin spesifik iOS.
   static Future<void> _addIosPermissions(List<Permission> permissions) async {
-    // Add iOS-specific permissions here if needed
-    // Example: permissions.add(Permission.photos);
+    // Tambahkan izin iOS di sini jika diperlukan di masa depan.
   }
 
-  /// Checks if any permission in the map is permanently denied
+  /// Mengecek apakah ada izin yang ditolak secara permanen oleh pengguna.
   static bool _hasPermanentlyDeniedPermission(
     Map<Permission, PermissionStatus> statuses,
   ) {
     return statuses.values.any((status) => status.isPermanentlyDenied);
   }
 
-  /// Shows dialog to guide user to app settings
+  // ====================
+  // UI Components (Dialogs)
+  // ====================
+
   static Future<void> _showPermissionSettingsDialog(
     BuildContext context,
   ) async {
     await showDialog(
       context: context,
-      builder: (context) => _permissionSettingsDialog(context),
-    );
-  }
-
-  /// Builds the permission settings dialog widget
-  static Widget _permissionSettingsDialog(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Izin Diperlukan'),
-      content: const Text(
-        'Aplikasi membutuhkan izin Kamera dan Bluetooth agar bisa berjalan normal.\n\n'
-        'Mohon buka Pengaturan dan aktifkan izin secara manual.',
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('Izin Diperlukan'),
+        content: const Text(
+          'Aplikasi membutuhkan izin Kamera dan Bluetooth agar bisa berjalan normal.\n\n'
+          'Mohon buka Pengaturan dan aktifkan izin secara manual.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              openAppSettings();
+            },
+            child: const Text('Buka Pengaturan'),
+          ),
+        ],
       ),
-      actions: [_buildCancelButton(context), _buildSettingsButton(context)],
-    );
-  }
-
-  /// Builds the cancel button for the dialog
-  static Widget _buildCancelButton(BuildContext context) {
-    return TextButton(
-      onPressed: () => Navigator.pop(context),
-      child: const Text('Batal'),
-    );
-  }
-
-  /// Builds the settings button for the dialog
-  static Widget _buildSettingsButton(BuildContext context) {
-    return ElevatedButton(
-      onPressed: () {
-        Navigator.pop(context);
-        openAppSettings();
-      },
-      child: const Text('Buka Pengaturan'),
     );
   }
 }

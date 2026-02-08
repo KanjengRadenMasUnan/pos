@@ -5,22 +5,43 @@ import '../services/api_service.dart';
 class HistoryController extends ChangeNotifier {
   final ApiService _api = ApiService();
 
+  // --- State Variables ---
   List<TransactionModel> transactions = [];
   bool isLoading = true;
   DateTimeRange? selectedDateRange;
 
-  void loadHistory() async {
+  // --- Getters ---
+  String get filterStatusText {
+    if (selectedDateRange == null) {
+      return 'Menampilkan 50 Transaksi Terakhir';
+    }
+
+    final start = _formatDate(selectedDateRange!.start);
+    final end = _formatDate(selectedDateRange!.end);
+
+    return 'Filter: $start - $end';
+  }
+
+  // --- Public Methods (Data Fetching) ---
+
+  Future<void> loadHistory() async {
     isLoading = true;
     notifyListeners();
 
-    transactions = await _api.getTransactionHistory(
-      startDate: selectedDateRange?.start,
-      endDate: selectedDateRange?.end,
-    );
-
-    isLoading = false;
-    notifyListeners();
+    try {
+      transactions = await _api.getTransactionHistory(
+        startDate: selectedDateRange?.start,
+        endDate: selectedDateRange?.end,
+      );
+    } catch (e) {
+      debugPrint('Error loading history: $e');
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
   }
+
+  // --- Filter Management ---
 
   void applyDateFilter(DateTimeRange range) {
     selectedDateRange = range;
@@ -32,16 +53,7 @@ class HistoryController extends ChangeNotifier {
     loadHistory();
   }
 
-  String get filterStatusText {
-    if (selectedDateRange == null) {
-      return 'Menampilkan 50 Transaksi Terakhir';
-    }
-
-    final start = _formatDate(selectedDateRange!.start);
-    final end = _formatDate(selectedDateRange!.end);
-
-    return 'Filter: $start - $end';
-  }
+  // --- Private Helpers ---
 
   String _formatDate(DateTime date) {
     return '${date.day}/${date.month}';

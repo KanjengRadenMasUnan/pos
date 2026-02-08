@@ -21,8 +21,6 @@ class SecurityService {
   // Public Methods
   // ====================
 
-  /// Encrypts plain text using AES encryption
-  /// Returns encrypted text in base64 format, or original text on failure
   static String encryptData(String plainText) {
     if (plainText.isEmpty) return plainText;
 
@@ -30,13 +28,10 @@ class SecurityService {
       final encrypted = _encrypter.encrypt(plainText, iv: _iv);
       return encrypted.base64;
     } catch (error) {
-      // In production, consider logging the error
       return plainText;
     }
   }
 
-  /// Decrypts base64 encrypted text using AES encryption
-  /// Returns decrypted text, or empty string on failure
   static String decryptData(String encryptedText) {
     if (encryptedText.isEmpty) return _emptyString;
 
@@ -44,7 +39,6 @@ class SecurityService {
       final decrypted = _encrypter.decrypt64(encryptedText, iv: _iv);
       return decrypted;
     } catch (error) {
-      // In production, consider logging the error
       return _emptyString;
     }
   }
@@ -53,13 +47,11 @@ class SecurityService {
   // Private Helpers
   // ====================
 
-  /// Creates and configures the encrypter instance
   static encrypt.Encrypter _createEncrypter() {
     final key = _createEncryptionKey();
     return encrypt.Encrypter(encrypt.AES(key));
   }
 
-  /// Creates encryption key with proper padding if needed
   static encrypt.Key _createEncryptionKey() {
     final keyUtf8 = _encryptionKey.runes.toList();
 
@@ -67,12 +59,10 @@ class SecurityService {
       return encrypt.Key.fromUtf8(_encryptionKey);
     }
 
-    // Pad or truncate key to required length
     final paddedKey = _padOrTruncateKey(keyUtf8);
     return encrypt.Key.fromUtf8(paddedKey);
   }
 
-  /// Pads or truncates key to required length (32 bytes for AES-256)
   static String _padOrTruncateKey(List<int> keyBytes) {
     final paddedKey = StringBuffer();
 
@@ -80,14 +70,12 @@ class SecurityService {
       if (i < keyBytes.length) {
         paddedKey.writeCharCode(keyBytes[i]);
       } else {
-        // Pad with '0' if key is too short
-        paddedKey.write('0');
+        paddedKey.write('0'); // Padding dengan karakter '0'
       }
     }
 
     return paddedKey.toString();
   }
 
-  /// Initialization vector for encryption
   static encrypt.IV get _iv => encrypt.IV.fromUtf8(_initializationVector);
 }

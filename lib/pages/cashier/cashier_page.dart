@@ -19,6 +19,8 @@ class CashierPage extends StatefulWidget {
 class _CashierPageState extends State<CashierPage> {
   late CashierController _cashierController;
 
+  // --- LIFECYCLE ---
+
   @override
   void initState() {
     super.initState();
@@ -26,14 +28,18 @@ class _CashierPageState extends State<CashierPage> {
       _cashierController = context.read<CashierController>();
       _cashierController.fetchProductList();
       _cashierController.onShowMessage = _showSnackBar;
+      _cashierController.onShowTransactionSuccess = _showSuccessDialog;
     });
   }
 
   @override
   void dispose() {
     _cashierController.onShowMessage = null;
+    _cashierController.onShowTransactionSuccess = null;
     super.dispose();
   }
+
+  // --- UI FEEDBACK HANDLERS ---
 
   void _showSnackBar(String message, Color color) {
     if (!mounted) return;
@@ -48,6 +54,162 @@ class _CashierPageState extends State<CashierPage> {
       ),
     );
   }
+
+  void _showSuccessDialog(String invoice, List<CartItem> items, int total) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(15),
+          ),
+          title: Column(
+            children: const [
+              Icon(Icons.check_circle, color: Colors.green, size: 50),
+              SizedBox(height: 10),
+              Text("Transaksi Berhasil"),
+            ],
+          ),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _detailRow("ID Transaksi", "#$invoice"),
+                  _detailRow(
+                    "Tanggal",
+                    DateTime.now().toString().substring(0, 16),
+                  ),
+                  const Divider(),
+                  const Text(
+                    "Barang yang dibeli:",
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 10),
+                  ...items.map(_itemCard),
+                  const Divider(),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        "TOTAL BAYAR",
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      Text(
+                        CurrencyFormat.convertToIdr(total, 0),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 18,
+                          color: AppTheme.primaryColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      side: const BorderSide(color: AppTheme.primaryColor),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    onPressed: () {
+                      _cashierController.printReceipt(invoice, items, total);
+                    },
+                    icon: const Icon(Icons.print, color: AppTheme.primaryColor),
+                    label: const Text(
+                      "CETAK",
+                      style: TextStyle(color: AppTheme.primaryColor),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      backgroundColor: AppTheme.primaryColor,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text(
+                      "TUTUP",
+                      style: TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // --- WIDGET HELPERS ---
+
+  Widget _detailRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: const TextStyle(color: Colors.grey)),
+          Text(
+            value,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _itemCard(CartItem item) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.product.name,
+                  style: const TextStyle(fontWeight: FontWeight.w500),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  "${item.qty} x ${CurrencyFormat.convertToIdr(item.product.price, 0)}",
+                  style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            CurrencyFormat.convertToIdr(item.qty * item.product.price, 0),
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- MAIN BUILD ---
 
   @override
   Widget build(BuildContext context) {
@@ -115,6 +277,8 @@ class _CashierPageState extends State<CashierPage> {
   }
 }
 
+// --- EXTERNAL FUNCTIONS ---
+
 void _openScanner(
   BuildContext context,
   CashierController cashierCtrl,
@@ -156,6 +320,8 @@ void _openScanner(
     ),
   );
 }
+
+// --- SUB-WIDGETS (PRIVAT) ---
 
 class _PrinterStatusHeader extends StatelessWidget {
   const _PrinterStatusHeader();

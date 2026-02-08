@@ -6,16 +6,18 @@ import '../services/api_service.dart';
 class ProductListController extends ChangeNotifier {
   final ApiService _api = ApiService();
 
+  // --- Controllers & Form State ---
   late TextEditingController nameEditCtrl;
   late TextEditingController priceEditCtrl;
   late TextEditingController stockEditCtrl;
-
   String selectedEditCategory = 'Umum';
 
-  List<Product> _allProducts = [];
-  List<Product> products = [];
-
+  // --- Product State ---
+  List<Product> _allProducts = []; // Data mentah dari API
+  List<Product> products = []; // Data yang sudah difilter/sort untuk UI
   bool isLoading = true;
+
+  // --- Filter & Sort State ---
   String searchQuery = '';
   String selectedCategory = 'Semua';
   String _currentSort = 'name_asc';
@@ -35,8 +37,11 @@ class ProductListController extends ChangeNotifier {
     'Service',
   ];
 
+  // --- Getters ---
   List<String> get filterCategories => ['Semua', ...editCategories];
   String get currentSort => _currentSort;
+
+  // --- Main Data Methods (CRUD) ---
 
   Future<void> fetchProducts() async {
     isLoading = true;
@@ -46,21 +51,58 @@ class ProductListController extends ChangeNotifier {
       _allProducts = await _api.getAllProducts();
       _applyFilters();
     } catch (error) {
-      print('Error loading products: $error');
+      debugPrint('Error loading products: $error');
     } finally {
       isLoading = false;
       notifyListeners();
     }
   }
 
-  void loadProducts() {
-    fetchProducts();
+  void loadProducts() => fetchProducts();
+
+  Future<bool> saveEdit(int id) async {
+    try {
+      final price = _parseNumber(priceEditCtrl.text);
+      final stock = _parseNumber(stockEditCtrl.text);
+
+      final success = await _api.updateProduct(
+        id,
+        nameEditCtrl.text,
+        price,
+        stock,
+        selectedEditCategory,
+      );
+
+      if (success) await fetchProducts();
+      return success;
+    } catch (error) {
+      debugPrint('Error saving edit: $error');
+      return false;
+    }
   }
+
+  Future<bool> deleteProduct(int id) async {
+    try {
+      final success = await _api.deleteProduct(id);
+      if (success) {
+        _allProducts.removeWhere((product) => product.id == id);
+        _applyFilters();
+      }
+      return success;
+    } catch (error) {
+      debugPrint('Error deleting product: $error');
+      return false;
+    }
+  }
+
+  // --- UI Action Methods ---
 
   void setSearch(String query) {
     searchQuery = query;
     _applyFilters();
   }
+
+  void searchProduct(String query) => setSearch(query);
 
   void setCategory(String category) {
     selectedCategory = category;
@@ -72,15 +114,23 @@ class ProductListController extends ChangeNotifier {
     _applyFilters();
   }
 
-  void searchProduct(String query) {
-    setSearch(query);
+  void prepareEdit(Product product) {
+    nameEditCtrl = TextEditingController(text: product.name);
+    priceEditCtrl = TextEditingController(text: product.price.toString());
+    stockEditCtrl = TextEditingController(text: product.stock.toString());
+
+    final incomingCategory = (product.category ?? 'Umum').trim().toLowerCase();
+    selectedEditCategory = editCategories.firstWhere(
+      (category) => category.toLowerCase() == incomingCategory,
+      orElse: () => 'Umum',
+    );
   }
 
-  void _applyFilters() {
-    final filteredProducts = _filterProducts();
-    final sortedProducts = _sortProducts(filteredProducts);
+  // --- Logic Processing (Private) ---
 
-    products = sortedProducts;
+  void _applyFilters() {
+    final filtered = _filterProducts();
+    products = _sortProducts(filtered);
     notifyListeners();
   }
 
@@ -119,66 +169,14 @@ class ProductListController extends ChangeNotifier {
         productsToSort.sort((a, b) => b.price.compareTo(a.price));
         break;
     }
-
     return productsToSort;
-  }
-
-  Future<bool> deleteProduct(int id) async {
-    try {
-      final success = await _api.deleteProduct(id);
-
-      if (success) {
-        _allProducts.removeWhere((product) => product.id == id);
-        _applyFilters();
-      }
-
-      return success;
-    } catch (error) {
-      print('Error deleting product: $error');
-      return false;
-    }
-  }
-
-  void prepareEdit(Product product) {
-    nameEditCtrl = TextEditingController(text: product.name);
-    priceEditCtrl = TextEditingController(text: product.price.toString());
-    stockEditCtrl = TextEditingController(text: product.stock.toString());
-
-    final incomingCategory = (product.category ?? 'Umum').trim().toLowerCase();
-
-    selectedEditCategory = editCategories.firstWhere(
-      (category) => category.toLowerCase() == incomingCategory,
-      orElse: () => 'Umum',
-    );
-  }
-
-  Future<bool> saveEdit(int id) async {
-    try {
-      final price = _parseNumber(priceEditCtrl.text);
-      final stock = _parseNumber(stockEditCtrl.text);
-
-      final success = await _api.updateProduct(
-        id,
-        nameEditCtrl.text,
-        price,
-        stock,
-        selectedEditCategory,
-      );
-
-      if (success) {
-        await fetchProducts();
-      }
-
-      return success;
-    } catch (error) {
-      print('Error saving edit: $error');
-      return false;
-    }
   }
 
   int _parseNumber(String text) {
     return int.parse(text.replaceAll('.', '').replaceAll(',', ''));
   }
+
+  // --- Cleanup ---
 
   void disposeEditControllers() {
     nameEditCtrl.dispose();

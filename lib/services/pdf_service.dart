@@ -7,7 +7,8 @@ import '../models/product_model.dart';
 import 'security_service.dart';
 
 class PdfService {
-  // Dialog Methods
+  // --- DIALOG METHODS ---
+
   Future<void> printWithDialog(BuildContext context, Product product) async {
     final qtyController = TextEditingController(text: '1');
 
@@ -41,7 +42,8 @@ class PdfService {
     );
   }
 
-  // Bulk Printing Methods
+  // --- BULK PRINTING METHODS ---
+
   Future<void> printBulkLabels(List<Product> products) async {
     final doc = pw.Document();
 
@@ -71,7 +73,8 @@ class PdfService {
     );
   }
 
-  // PDF Generation Methods
+  // --- PDF GENERATION METHODS ---
+
   Future<void> _generatePdfRoll(List<Product> products, int qty) async {
     final doc = pw.Document();
 
@@ -98,7 +101,8 @@ class PdfService {
     );
   }
 
-  // Sticker Building Methods
+  // --- STICKER BUILDING METHODS ---
+
   pw.Widget _buildSticker(Product product, {required bool isMini}) {
     const borderWidth = 0.5;
     const borderRadius = 4.0;

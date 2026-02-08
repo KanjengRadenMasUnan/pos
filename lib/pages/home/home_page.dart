@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:smartcampus/utils/permission_helper.dart';
+
 import '../../config/app_theme.dart';
 import '../../config/app_config.dart';
 import '../../controllers/server_status_controller.dart';
@@ -22,6 +23,8 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   bool _permissionRequested = false;
 
+  // --- LIFECYCLE ---
+
   @override
   void initState() {
     super.initState();
@@ -35,6 +38,8 @@ class _HomePageState extends State<HomePage> {
       PermissionHelper.requestAppPermissions(context);
     });
   }
+
+  // --- MAIN BUILD ---
 
   @override
   Widget build(BuildContext context) {
@@ -50,42 +55,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildDrawer(BuildContext context) {
-    return Drawer(
-      width: 280,
-      backgroundColor: Colors.white,
-      child: SafeArea(
-        child: Column(
-          children: [
-            const SizedBox(height: 20),
-            _buildSettingsMenuItem(context),
-            const Spacer(),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSettingsMenuItem(BuildContext context) {
-    return ListTile(
-      leading: const Icon(Icons.settings, size: 28, color: Colors.grey),
-      title: const Text(
-        "Pengaturan",
-        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-      ),
-      subtitle: const Text(
-        "IP Server, Printer & Akun",
-        style: TextStyle(fontSize: 12),
-      ),
-      onTap: () {
-        Navigator.pop(context);
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const SettingsPage()),
-        );
-      },
-    );
-  }
+  // --- HEADER WIDGETS ---
 
   Widget _buildHeader(BuildContext context) {
     return Container(
@@ -104,9 +74,9 @@ class _HomePageState extends State<HomePage> {
       child: Row(
         children: [
           Builder(
-            builder: (context) => IconButton(
+            builder: (ctx) => IconButton(
               icon: const Icon(Icons.menu, color: Colors.white, size: 28),
-              onPressed: () => Scaffold.of(context).openDrawer(),
+              onPressed: () => Scaffold.of(ctx).openDrawer(),
             ),
           ),
           const SizedBox(width: 15),
@@ -134,6 +104,8 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+
+  // --- CONTENT WIDGETS ---
 
   Widget _buildMainContent() {
     return SingleChildScrollView(
@@ -202,7 +174,48 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+
+  // --- DRAWER WIDGETS ---
+
+  Widget _buildDrawer(BuildContext context) {
+    return Drawer(
+      width: 280,
+      backgroundColor: Colors.white,
+      child: SafeArea(
+        child: Column(
+          children: [
+            const SizedBox(height: 20),
+            _buildSettingsMenuItem(context),
+            const Spacer(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSettingsMenuItem(BuildContext context) {
+    return ListTile(
+      leading: const Icon(Icons.settings, size: 28, color: Colors.grey),
+      title: const Text(
+        "Pengaturan",
+        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+      ),
+      subtitle: const Text(
+        "IP Server, Printer & Akun",
+        style: TextStyle(fontSize: 12),
+      ),
+      onTap: () {
+        Navigator.pop(context);
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SettingsPage()),
+        );
+      },
+    );
+  }
 }
+
+// --- SUB-WIDGETS (PRIVAT) ---
 
 class _ServerStatusBadge extends StatelessWidget {
   const _ServerStatusBadge();

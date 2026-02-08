@@ -16,6 +16,8 @@ class SearchProductSheet extends StatefulWidget {
 class _SearchProductSheetState extends State<SearchProductSheet> {
   final TextEditingController _searchCtrl = TextEditingController();
 
+  // --- Lifecycle ---
+
   @override
   void initState() {
     super.initState();
@@ -30,9 +32,11 @@ class _SearchProductSheetState extends State<SearchProductSheet> {
 
   void _initializeSearch() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<CashierController>(context, listen: false).clearSearch();
+      context.read<CashierController>().clearSearch();
     });
   }
+
+  // --- Main Build ---
 
   @override
   Widget build(BuildContext context) {
@@ -41,29 +45,27 @@ class _SearchProductSheetState extends State<SearchProductSheet> {
       minChildSize: 0.5,
       maxChildSize: 0.95,
       builder: (_, scrollController) {
-        return _buildSheetContent(scrollController);
+        return Container(
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              _buildHeader(),
+              const SizedBox(height: 10),
+              _buildSearchField(),
+              const SizedBox(height: 10),
+              Expanded(child: _buildSearchResults(scrollController)),
+            ],
+          ),
+        );
       },
     );
   }
 
-  Widget _buildSheetContent(ScrollController scrollController) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        children: [
-          _buildHeader(),
-          const SizedBox(height: 10),
-          _buildSearchField(),
-          const SizedBox(height: 10),
-          Expanded(child: _buildSearchResults(scrollController)),
-        ],
-      ),
-    );
-  }
+  // --- Header & Input Widgets ---
 
   Widget _buildHeader() {
     return Row(
@@ -92,42 +94,76 @@ class _SearchProductSheetState extends State<SearchProductSheet> {
         contentPadding: const EdgeInsets.symmetric(horizontal: 15),
       ),
       onChanged: (value) {
-        Provider.of<CashierController>(
-          context,
-          listen: false,
-        ).searchProducts(value);
+        context.read<CashierController>().searchProducts(value);
       },
     );
   }
 
+  // --- Search Results Logic ---
+
   Widget _buildSearchResults(ScrollController scrollController) {
     return Consumer2<CashierController, CartProvider>(
       builder: (context, cashierCtrl, cart, _) {
-        return _buildResultsContent(
-          cashierCtrl.searchResults,
-          scrollController,
-          cashierCtrl,
-          cart,
+        final results = cashierCtrl.searchResults;
+
+        if (_searchCtrl.text.isEmpty) {
+          return _buildEmptySearchState();
+        }
+
+        if (results.isEmpty) {
+          return _buildNoResultsState();
+        }
+
+        return ListView.separated(
+          controller: scrollController,
+          itemCount: results.length,
+          separatorBuilder: (_, __) => const Divider(),
+          itemBuilder: (context, index) {
+            return _buildProductItem(
+              context,
+              results[index],
+              cashierCtrl,
+              cart,
+            );
+          },
         );
       },
     );
   }
 
-  Widget _buildResultsContent(
-    List<Product> results,
-    ScrollController scrollController,
-    CashierController cashierCtrl,
+  // --- Item & State Widgets ---
+
+  Widget _buildProductItem(
+    BuildContext context,
+    Product product,
+    CashierController controller,
     CartProvider cart,
   ) {
-    if (_searchCtrl.text.isEmpty) {
-      return _buildEmptySearchState();
-    }
+    final remainingStock = _calculateRemainingStock(product, cart);
+    final hasStock = remainingStock > 0;
 
-    if (results.isEmpty) {
-      return _buildNoResultsState();
-    }
-
-    return _buildResultsList(results, scrollController, cashierCtrl, cart);
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(
+        product.name,
+        style: const TextStyle(fontWeight: FontWeight.bold),
+      ),
+      subtitle: Text(
+        'Stok: $remainingStock  |  ${CurrencyFormat.convertToIdr(product.price, 0)}',
+        style: TextStyle(color: hasStock ? Colors.grey[600] : Colors.red),
+      ),
+      trailing: ElevatedButton(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: hasStock ? Colors.green : Colors.grey,
+          shape: const CircleBorder(),
+          padding: const EdgeInsets.all(10),
+        ),
+        onPressed: hasStock
+            ? () => controller.addToCartFromSearch(product, cart)
+            : null,
+        child: const Icon(Icons.add, color: Colors.white),
+      ),
+    );
   }
 
   Widget _buildEmptySearchState() {
@@ -155,46 +191,7 @@ class _SearchProductSheetState extends State<SearchProductSheet> {
     );
   }
 
-  Widget _buildResultsList(
-    List<Product> results,
-    ScrollController scrollController,
-    CashierController controller,
-    CartProvider cart,
-  ) {
-    return ListView.separated(
-      controller: scrollController,
-      itemCount: results.length,
-      separatorBuilder: (_, __) => const Divider(),
-      itemBuilder: (context, index) {
-        final product = results[index];
-        return _buildProductItem(context, product, controller, cart);
-      },
-    );
-  }
-
-  Widget _buildProductItem(
-    BuildContext context,
-    Product product,
-    CashierController controller,
-    CartProvider cart,
-  ) {
-    final remainingStock = _calculateRemainingStock(product, cart);
-
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(
-        product.name,
-        style: const TextStyle(fontWeight: FontWeight.bold),
-      ),
-      subtitle: Text(
-        'Stok: $remainingStock  |  ${CurrencyFormat.convertToIdr(product.price, 0)}',
-        style: TextStyle(
-          color: remainingStock <= 0 ? Colors.red : Colors.grey[600],
-        ),
-      ),
-      trailing: _buildAddButton(remainingStock, product, controller, cart),
-    );
-  }
+  // --- Helper Logic ---
 
   int _calculateRemainingStock(Product product, CartProvider cart) {
     try {
@@ -205,26 +202,5 @@ class _SearchProductSheetState extends State<SearchProductSheet> {
     } catch (_) {
       return product.stock;
     }
-  }
-
-  Widget _buildAddButton(
-    int remainingStock,
-    Product product,
-    CashierController controller,
-    CartProvider cart,
-  ) {
-    return ElevatedButton(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: remainingStock > 0 ? Colors.green : Colors.grey,
-        shape: const CircleBorder(),
-        padding: const EdgeInsets.all(10),
-      ),
-      onPressed: remainingStock > 0
-          ? () {
-              controller.addToCartFromSearch(product, cart);
-            }
-          : null,
-      child: const Icon(Icons.add, color: Colors.white),
-    );
   }
 }

@@ -32,7 +32,7 @@ class HistoryPage extends StatelessWidget {
   }
 }
 
-/* ===================== BODY ===================== */
+// --- MAIN BODY COMPONENTS ---
 
 class _HistoryBody extends StatelessWidget {
   const _HistoryBody();
@@ -47,26 +47,6 @@ class _HistoryBody extends StatelessWidget {
     );
   }
 }
-
-/* ===================== REFRESH ===================== */
-
-class _RefreshButton extends StatelessWidget {
-  const _RefreshButton();
-
-  @override
-  Widget build(BuildContext context) {
-    return Consumer<HistoryController>(
-      builder: (_, controller, __) {
-        return IconButton(
-          icon: const Icon(Icons.refresh),
-          onPressed: controller.loadHistory,
-        );
-      },
-    );
-  }
-}
-
-/* ===================== TRANSACTION LIST ===================== */
 
 class _TransactionList extends StatelessWidget {
   const _TransactionList();
@@ -97,7 +77,7 @@ class _TransactionList extends StatelessWidget {
   }
 }
 
-/* ===================== FILTER HEADER ===================== */
+// --- FILTER & HEADER COMPONENTS ---
 
 class _FilterHeader extends StatelessWidget {
   const _FilterHeader();
@@ -177,33 +157,23 @@ class _FilterInfo extends StatelessWidget {
   }
 }
 
-/* ===================== DATE PICKER ===================== */
+class _RefreshButton extends StatelessWidget {
+  const _RefreshButton();
 
-Future<void> _showDatePicker(
-  BuildContext context,
-  HistoryController controller,
-) async {
-  final picked = await showDateRangePicker(
-    context: context,
-    firstDate: DateTime(2020),
-    lastDate: DateTime.now(),
-    builder: (_, child) {
-      return Theme(
-        data: ThemeData.light().copyWith(
-          primaryColor: AppTheme.primaryColor,
-          colorScheme: ColorScheme.light(primary: AppTheme.primaryColor),
-        ),
-        child: child!,
-      );
-    },
-  );
-
-  if (picked != null) {
-    controller.applyDateFilter(picked);
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<HistoryController>(
+      builder: (_, controller, __) {
+        return IconButton(
+          icon: const Icon(Icons.refresh),
+          onPressed: controller.loadHistory,
+        );
+      },
+    );
   }
 }
 
-/* ===================== TRANSACTION CARD ===================== */
+// --- TRANSACTION CARD & LIST ITEM ---
 
 class _TransactionCard extends StatelessWidget {
   final TransactionModel transaction;
@@ -251,7 +221,31 @@ class _TransactionCard extends StatelessWidget {
   }
 }
 
-/* ===================== DETAIL DIALOG ===================== */
+// --- DIALOGS & HELPER FUNCTIONS ---
+
+Future<void> _showDatePicker(
+  BuildContext context,
+  HistoryController controller,
+) async {
+  final picked = await showDateRangePicker(
+    context: context,
+    firstDate: DateTime(2020),
+    lastDate: DateTime.now(),
+    builder: (_, child) {
+      return Theme(
+        data: ThemeData.light().copyWith(
+          primaryColor: AppTheme.primaryColor,
+          colorScheme: const ColorScheme.light(primary: AppTheme.primaryColor),
+        ),
+        child: child!,
+      );
+    },
+  );
+
+  if (picked != null) {
+    controller.applyDateFilter(picked);
+  }
+}
 
 void _showTransactionDetail(
   BuildContext context,
