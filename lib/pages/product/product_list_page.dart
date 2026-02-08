@@ -1,28 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
+
 import 'add_product_page.dart';
 import '../../config/app_constants.dart';
+import '../../config/app_theme.dart';
 import '../../controllers/product_list_controller.dart';
 import '../../models/product_model.dart';
 import '../../utils/currency_format.dart';
-import '../../config/app_theme.dart';
 import '../../widgets/shimmer_loading.dart';
 
 class ProductListPage extends StatefulWidget {
   const ProductListPage({super.key});
+
   @override
   State<ProductListPage> createState() => _ProductListPageState();
 }
 
 class _ProductListPageState extends State<ProductListPage> {
-  late ProductListController controller;
+  late final ProductListController controller;
 
   @override
   void initState() {
     super.initState();
-    controller = ProductListController();
-    controller.fetchProducts();
+    controller = ProductListController()..fetchProducts();
   }
 
   @override
@@ -37,15 +38,22 @@ class _ProductListPageState extends State<ProductListPage> {
       value: controller,
       child: Scaffold(
         backgroundColor: Colors.grey[50],
-        appBar: _buildAppBar(),
-        body: _buildBody(),
-        floatingActionButton: _buildFloatingActionButton(),
+        appBar: const _ProductListAppBar(),
+        body: const _Body(),
+        floatingActionButton: const _AddButton(),
       ),
     );
   }
+}
 
-  // AppBar Builder
-  AppBar _buildAppBar() {
+/* ================= APP BAR ================= */
+
+class _ProductListAppBar extends StatelessWidget
+    implements PreferredSizeWidget {
+  const _ProductListAppBar();
+
+  @override
+  Widget build(BuildContext context) {
     return AppBar(
       elevation: 0,
       title: const Text(
@@ -54,22 +62,37 @@ class _ProductListPageState extends State<ProductListPage> {
       ),
       backgroundColor: Colors.white,
       foregroundColor: Colors.black,
-      actions: [_buildSortButton(), const SizedBox(width: 10)],
+      actions: const [_SortButton(), SizedBox(width: 10)],
     );
   }
 
-  // Body Builder
-  Widget _buildBody() {
+  @override
+  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
+}
+
+/* ================= BODY ================= */
+
+class _Body extends StatelessWidget {
+  const _Body();
+
+  @override
+  Widget build(BuildContext context) {
     return Column(
-      children: [
-        _buildHeaderSection(),
-        Expanded(child: _buildProductList()),
+      children: const [
+        _HeaderSection(),
+        Expanded(child: _ProductList()),
       ],
     );
   }
+}
 
-  // Header Section
-  Widget _buildHeaderSection() {
+/* ================= HEADER ================= */
+
+class _HeaderSection extends StatelessWidget {
+  const _HeaderSection();
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -83,39 +106,69 @@ class _ProductListPageState extends State<ProductListPage> {
         ],
       ),
       child: Column(
-        children: [
-          _buildSearchBar(),
-          _buildCategoryFilter(),
-          const SizedBox(height: 10),
-        ],
+        children: const [_SearchBar(), _CategoryFilter(), SizedBox(height: 10)],
       ),
     );
   }
+}
 
-  // Product List Builder
-  Widget _buildProductList() {
+/* ================= LIST ================= */
+
+class _ProductList extends StatelessWidget {
+  const _ProductList();
+
+  @override
+  Widget build(BuildContext context) {
     return Consumer<ProductListController>(
-      builder: (context, controller, child) {
+      builder: (_, controller, __) {
         if (controller.isLoading) {
-          return _buildLoadingState();
+          return const Padding(
+            padding: EdgeInsets.all(15),
+            child: ShimmerList(),
+          );
         }
 
         if (controller.products.isEmpty) {
-          return _buildEmptyState();
+          return const _EmptyState();
         }
 
-        return _buildProductListView(controller);
+        return AnimationLimiter(
+          child: ListView.builder(
+            padding: const EdgeInsets.all(15),
+            itemCount: controller.products.length,
+            itemBuilder: (_, index) {
+              final product = controller.products[index];
+              return AnimationConfiguration.staggeredList(
+                position: index,
+                duration: const Duration(milliseconds: 350),
+                child: SlideAnimation(
+                  verticalOffset: 50,
+                  child: FadeInAnimation(
+                    child: _ProductCard(
+                      product: product,
+                      onEdit: () =>
+                          _EditDialog.show(context, product, controller),
+                      onDelete: () =>
+                          _DeleteDialog.show(context, product, controller),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        );
       },
     );
   }
+}
 
-  // Loading State
-  Widget _buildLoadingState() {
-    return const Padding(padding: EdgeInsets.all(15), child: ShimmerList());
-  }
+/* ================= STATES ================= */
 
-  // Empty State
-  Widget _buildEmptyState() {
+class _EmptyState extends StatelessWidget {
+  const _EmptyState();
+
+  @override
+  Widget build(BuildContext context) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -130,67 +183,20 @@ class _ProductListPageState extends State<ProductListPage> {
       ),
     );
   }
+}
 
-  // Product List View
-  Widget _buildProductListView(ProductListController controller) {
-    return AnimationLimiter(
-      child: ListView.builder(
-        padding: const EdgeInsets.all(15),
-        itemCount: controller.products.length,
-        itemBuilder: (context, index) {
-          final product = controller.products[index];
-          return AnimationConfiguration.staggeredList(
-            position: index,
-            duration: const Duration(milliseconds: 375),
-            child: SlideAnimation(
-              verticalOffset: 50.0,
-              child: FadeInAnimation(
-                child: _ProductCard(
-                  product: product,
-                  onEdit: () => _showEditDialog(context, product, controller),
-                  onDelete: () =>
-                      _showDeleteDialog(context, product, controller),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
+/* ================= SEARCH ================= */
 
-  // Floating Action Button
-  Widget _buildFloatingActionButton() {
-    return FloatingActionButton.extended(
-      backgroundColor: AppTheme.primaryColor,
-      icon: const Icon(Icons.add_rounded, color: Colors.white),
-      label: const Text("Barang Baru", style: TextStyle(color: Colors.white)),
-      onPressed: () => _navigateToAddProductPage(context),
-    );
-  }
+class _SearchBar extends StatelessWidget {
+  const _SearchBar();
 
-  // Helper Widgets
-  Widget _buildSortButton() {
-    return Consumer<ProductListController>(
-      builder: (context, controller, _) => PopupMenuButton<String>(
-        icon: const Icon(Icons.sort_rounded, color: Colors.black87),
-        tooltip: "Urutkan",
-        onSelected: controller.sortProducts,
-        itemBuilder: (_) => [
-          const PopupMenuItem(value: 'name_asc', child: Text('Nama (A-Z)')),
-          const PopupMenuItem(value: 'name_desc', child: Text('Nama (Z-A)')),
-          const PopupMenuItem(value: 'price_asc', child: Text('Termurah')),
-          const PopupMenuItem(value: 'price_desc', child: Text('Termahal')),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSearchBar() {
+  @override
+  Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       child: Consumer<ProductListController>(
-        builder: (context, controller, _) => TextField(
+        builder: (_, controller, __) => TextField(
+          onChanged: controller.setSearch,
           decoration: InputDecoration(
             hintText: "Cari nama barang...",
             prefixIcon: const Icon(Icons.search_rounded),
@@ -201,35 +207,40 @@ class _ProductListPageState extends State<ProductListPage> {
               borderSide: BorderSide.none,
             ),
           ),
-          onChanged: controller.setSearch,
         ),
       ),
     );
   }
+}
 
-  Widget _buildCategoryFilter() {
+/* ================= FILTER ================= */
+
+class _CategoryFilter extends StatelessWidget {
+  const _CategoryFilter();
+
+  @override
+  Widget build(BuildContext context) {
     return SizedBox(
       height: 40,
       child: Consumer<ProductListController>(
-        builder: (context, controller, _) => ListView.builder(
+        builder: (_, controller, __) => ListView.builder(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: 15),
           itemCount: controller.filterCategories.length,
-          itemBuilder: (context, index) {
+          itemBuilder: (_, index) {
             final category = controller.filterCategories[index];
-            final isSelected = controller.selectedCategory == category;
+            final selected = controller.selectedCategory == category;
 
             return Padding(
               padding: const EdgeInsets.only(right: 8),
               child: FilterChip(
                 label: Text(category),
-                selected: isSelected,
+                selected: selected,
                 onSelected: (_) => controller.setCategory(category),
-                backgroundColor: Colors.white,
                 selectedColor: AppTheme.primaryColor.withOpacity(0.2),
                 labelStyle: TextStyle(
-                  color: isSelected ? AppTheme.primaryColor : Colors.black87,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                  color: selected ? AppTheme.primaryColor : Colors.black87,
+                  fontWeight: selected ? FontWeight.bold : FontWeight.normal,
                 ),
                 checkmarkColor: AppTheme.primaryColor,
               ),
@@ -239,181 +250,55 @@ class _ProductListPageState extends State<ProductListPage> {
       ),
     );
   }
+}
 
-  // Navigation Handlers
-  void _navigateToAddProductPage(BuildContext context) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const AddProductPage()),
-    ).then((_) {
-      context.read<ProductListController>().fetchProducts();
-    });
-  }
+/* ================= SORT ================= */
 
-  // Dialog Handlers
-  void _showDeleteDialog(
-    BuildContext context,
-    Product product,
-    ProductListController controller,
-  ) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text("Hapus Barang?"),
-        content: Text("Yakin hapus '${product.name}'?"),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text("Batal"),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => _handleDeleteProduct(
-              context,
-              dialogContext,
-              product,
-              controller,
-            ),
-            child: const Text("HAPUS", style: TextStyle(color: Colors.white)),
-          ),
+class _SortButton extends StatelessWidget {
+  const _SortButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<ProductListController>(
+      builder: (_, controller, __) => PopupMenuButton<String>(
+        icon: const Icon(Icons.sort_rounded),
+        onSelected: controller.sortProducts,
+        itemBuilder: (_) => const [
+          PopupMenuItem(value: 'name_asc', child: Text('Nama (A-Z)')),
+          PopupMenuItem(value: 'name_desc', child: Text('Nama (Z-A)')),
+          PopupMenuItem(value: 'price_asc', child: Text('Termurah')),
+          PopupMenuItem(value: 'price_desc', child: Text('Termahal')),
         ],
       ),
     );
-  }
-
-  void _showEditDialog(
-    BuildContext context,
-    Product product,
-    ProductListController controller,
-  ) {
-    controller.prepareEdit(product);
-
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text("Edit Barang"),
-        content: _buildEditForm(controller),
-        actions: [
-          TextButton(
-            onPressed: () => _cancelEdit(controller, dialogContext),
-            child: const Text("Batal"),
-          ),
-          ElevatedButton(
-            onPressed: () => _saveEditChanges(
-              context,
-              dialogContext,
-              product.id,
-              controller,
-            ),
-            child: const Text("Simpan"),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Edit Form Builder
-  Widget _buildEditForm(ProductListController controller) {
-    return SingleChildScrollView(
-      child: Column(
-        children: [
-          TextField(
-            controller: controller.nameEditCtrl,
-            decoration: const InputDecoration(labelText: "Nama"),
-          ),
-          TextField(
-            controller: controller.priceEditCtrl,
-            decoration: const InputDecoration(labelText: "Harga"),
-            keyboardType: TextInputType.number,
-          ),
-          TextField(
-            controller: controller.stockEditCtrl,
-            decoration: const InputDecoration(labelText: "Stok"),
-            keyboardType: TextInputType.number,
-          ),
-          const SizedBox(height: 12),
-          _buildCategoryDropdown(controller),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCategoryDropdown(ProductListController controller) {
-    return DropdownButtonFormField<String>(
-      value: controller.selectedEditCategory,
-      decoration: const InputDecoration(labelText: "Kategori"),
-      items: AppConstants.categories
-          .map(
-            (category) =>
-                DropdownMenuItem(value: category, child: Text(category)),
-          )
-          .toList(),
-      onChanged: (value) {
-        if (value != null) {
-          controller.selectedEditCategory = value;
-        }
-      },
-    );
-  }
-
-  // Action Handlers
-  Future<void> _handleDeleteProduct(
-    BuildContext context,
-    BuildContext dialogContext,
-    Product product,
-    ProductListController controller,
-  ) async {
-    try {
-      final success = await controller.deleteProduct(product.id);
-
-      if (context.mounted) Navigator.pop(dialogContext);
-
-      if (success && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text("${product.name} terhapus"),
-            backgroundColor: Colors.green,
-          ),
-        );
-      }
-    } catch (error) {
-      if (context.mounted) Navigator.pop(dialogContext);
-      print("Error saat klik hapus: $error");
-    }
-  }
-
-  void _cancelEdit(
-    ProductListController controller,
-    BuildContext dialogContext,
-  ) {
-    controller.disposeEditControllers();
-    Navigator.pop(dialogContext);
-  }
-
-  Future<void> _saveEditChanges(
-    BuildContext context,
-    BuildContext dialogContext,
-    int productId,
-    ProductListController controller,
-  ) async {
-    Navigator.pop(dialogContext);
-
-    final success = await controller.saveEdit(productId);
-    controller.disposeEditControllers();
-
-    if (success && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Berhasil diupdate!"),
-          backgroundColor: Colors.green,
-        ),
-      );
-    }
   }
 }
 
-// Product Card Widget
+/* ================= ADD ================= */
+
+class _AddButton extends StatelessWidget {
+  const _AddButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return FloatingActionButton.extended(
+      backgroundColor: AppTheme.primaryColor,
+      icon: const Icon(Icons.add_rounded, color: Colors.white),
+      label: const Text("Barang Baru", style: TextStyle(color: Colors.white)),
+      onPressed: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const AddProductPage()),
+        ).then((_) {
+          context.read<ProductListController>().fetchProducts();
+        });
+      },
+    );
+  }
+}
+
+/* ================= CARD ================= */
+
 class _ProductCard extends StatelessWidget {
   final Product product;
   final VoidCallback onEdit;
@@ -429,57 +314,157 @@ class _ProductCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(color: Colors.grey.shade200),
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.all(10),
-        leading: _buildProductAvatar(),
-        title: _buildProductName(),
-        subtitle: _buildProductPrice(),
-        trailing: _buildActionButtons(),
+        leading: CircleAvatar(
+          backgroundColor: AppTheme.primaryColor.withOpacity(0.1),
+          child: Text(
+            product.name[0].toUpperCase(),
+            style: TextStyle(color: AppTheme.primaryColor),
+          ),
+        ),
+        title: Text(
+          product.name,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text(CurrencyFormat.convertToIdr(product.price, 0)),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.edit, color: Colors.blue),
+              onPressed: onEdit,
+            ),
+            IconButton(
+              icon: const Icon(Icons.delete, color: Colors.red),
+              onPressed: onDelete,
+            ),
+          ],
+        ),
       ),
     );
   }
+}
 
-  Widget _buildProductAvatar() {
-    return CircleAvatar(
-      backgroundColor: AppTheme.primaryColor.withOpacity(0.1),
-      child: Text(
-        product.name[0].toUpperCase(),
-        style: TextStyle(color: AppTheme.primaryColor),
+/* ================= DIALOGS ================= */
+
+class _DeleteDialog {
+  static void show(
+    BuildContext context,
+    Product product,
+    ProductListController controller,
+  ) {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text("Hapus Barang?"),
+        content: Text("Yakin hapus '${product.name}'?"),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text("Batal"),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () async {
+              final success = await controller.deleteProduct(product.id);
+              if (context.mounted) Navigator.pop(context);
+              if (success && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text("${product.name} terhapus")),
+                );
+              }
+            },
+            child: const Text("HAPUS", style: TextStyle(color: Colors.white)),
+          ),
+        ],
       ),
     );
   }
+}
 
-  Widget _buildProductName() {
-    return Text(
-      product.name,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(fontWeight: FontWeight.bold),
+class _EditDialog {
+  static void show(
+    BuildContext context,
+    Product product,
+    ProductListController controller,
+  ) {
+    controller.prepareEdit(product);
+
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text("Edit Barang"),
+        content: _EditForm(controller: controller),
+        actions: [
+          TextButton(
+            onPressed: () {
+              controller.disposeEditControllers();
+              Navigator.pop(context);
+            },
+            child: const Text("Batal"),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              final success = await controller.saveEdit(product.id);
+              controller.disposeEditControllers();
+              if (success && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text("Berhasil diupdate")),
+                );
+              }
+            },
+            child: const Text("Simpan"),
+          ),
+        ],
+      ),
     );
   }
+}
 
-  Widget _buildProductPrice() {
-    return Text(CurrencyFormat.convertToIdr(product.price, 0));
-  }
+class _EditForm extends StatelessWidget {
+  final ProductListController controller;
+  const _EditForm({required this.controller});
 
-  Widget _buildActionButtons() {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton(
-          icon: const Icon(Icons.edit, color: Colors.blue),
-          onPressed: onEdit,
-        ),
-        IconButton(
-          icon: const Icon(Icons.delete, color: Colors.red),
-          onPressed: onDelete,
-        ),
-      ],
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          TextField(
+            controller: controller.nameEditCtrl,
+            decoration: const InputDecoration(labelText: "Nama"),
+          ),
+          TextField(
+            controller: controller.priceEditCtrl,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: "Harga"),
+          ),
+          TextField(
+            controller: controller.stockEditCtrl,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: "Stok"),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            value: controller.selectedEditCategory,
+            decoration: const InputDecoration(labelText: "Kategori"),
+            items: AppConstants.categories
+                .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                .toList(),
+            onChanged: (v) {
+              if (v != null) controller.selectedEditCategory = v;
+            },
+          ),
+        ],
+      ),
     );
   }
 }

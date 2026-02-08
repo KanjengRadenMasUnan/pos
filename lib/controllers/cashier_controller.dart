@@ -1,42 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
-import '../services/api_service.dart';
-import '../services/printer_service.dart';
-import '../services/sound_service.dart';
-import '../services/security_service.dart';
+
 import '../models/product_model.dart';
 import '../providers/cart_provider.dart';
+import '../services/api_service.dart';
+import '../services/printer_service.dart';
+import '../services/security_service.dart';
+import '../services/sound_service.dart';
 
 class CashierController extends ChangeNotifier {
-  // Services
   final ApiService _api = ApiService();
   final PrinterService _printerService = PrinterService();
 
-  // Callback Definitions
   Function(String message, Color color)? onShowMessage;
 
-  // Product Data
   List<Product> _allProducts = [];
   List<Product> _searchResults = [];
 
-  // Printer State
   List<BluetoothInfo> devices = [];
   BluetoothInfo? selectedDevice;
+
   bool isPrinterConnected = false;
   bool isPrinterLoading = false;
   bool withStruk = true;
 
-  // Getters
   List<Product> get allProducts => _allProducts;
   List<Product> get searchResults => _searchResults;
 
-  // Product Data Management
   Future<void> fetchProductList() async {
     try {
       _allProducts = await _api.getAllProducts();
       notifyListeners();
     } catch (error) {
-      print("Error load produk: $error");
+      print('Error load produk: $error');
     }
   }
 
@@ -44,10 +40,14 @@ class CashierController extends ChangeNotifier {
     if (query.isEmpty) {
       _searchResults = [];
     } else {
-      _searchResults = _allProducts.where((product) {
-        return product.name.toLowerCase().contains(query.toLowerCase());
-      }).toList();
+      _searchResults = _allProducts
+          .where(
+            (product) =>
+                product.name.toLowerCase().contains(query.toLowerCase()),
+          )
+          .toList();
     }
+
     notifyListeners();
   }
 
@@ -56,15 +56,14 @@ class CashierController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Cart Operations
   void addToCartFromSearch(Product product, CartProvider cart) {
     final currentQty = _getCurrentQuantityInCart(product.id, cart);
 
     if (currentQty < product.stock) {
       cart.addToCart(product);
-      _showSuccessMessage("✅ ${product.name} (+1)");
+      _showSuccessMessage('✅ ${product.name} (+1)');
     } else {
-      _showWarningMessage("Stok tidak cukup!");
+      _showWarningMessage('Stok tidak cukup!');
     }
   }
 
@@ -73,15 +72,13 @@ class CashierController extends ChangeNotifier {
     return index != -1 ? cart.items[index].qty : 0;
   }
 
-  // Barcode Scanning
   Future<void> handleScannedCode(
     String rawCode,
     CartProvider cartProvider,
   ) async {
     SoundService.playBeep();
 
-    final codeToSend = await _processRawBarcode(rawCode);
-
+    final codeToSend = _processRawBarcode(rawCode);
     final localProduct = _findLocalProduct(codeToSend);
 
     if (localProduct != null) {
@@ -94,12 +91,12 @@ class CashierController extends ChangeNotifier {
 
   String _processRawBarcode(String rawCode) {
     try {
-      if (rawCode.length > 15 || rawCode.contains("=")) {
+      if (rawCode.length > 15 || rawCode.contains('=')) {
         final decrypted = SecurityService.decryptData(rawCode);
         return decrypted.isNotEmpty ? decrypted : rawCode;
       }
     } catch (error) {
-      print("Error decrypting barcode: $error");
+      print('Error decrypting barcode: $error');
     }
 
     return rawCode;
@@ -108,7 +105,7 @@ class CashierController extends ChangeNotifier {
   Product? _findLocalProduct(String code) {
     try {
       return _allProducts.firstWhere((product) => product.code == code);
-    } catch (error) {
+    } catch (_) {
       return null;
     }
   }
@@ -117,22 +114,21 @@ class CashierController extends ChangeNotifier {
     String code,
     CartProvider cartProvider,
   ) async {
-    _showInfoMessage("Mencari barang...");
+    _showInfoMessage('Mencari barang...');
 
     final product = await _api.getProductByCode(code);
 
     if (product != null) {
       addToCartFromSearch(product, cartProvider);
     } else {
-      _showErrorMessage("Barang tidak ditemukan!");
+      _showErrorMessage('Barang tidak ditemukan!');
     }
   }
 
-  // Checkout Process
   Future<String?> processCheckout(CartProvider cart) async {
     if (withStruk && !isPrinterConnected) {
       _showWarningMessage(
-        "Printer belum konek! Matikan opsi struk atau hubungkan.",
+        'Printer belum konek! Matikan opsi struk atau hubungkan.',
       );
       return null;
     }
@@ -142,10 +138,10 @@ class CashierController extends ChangeNotifier {
     if (invoice != null) {
       await _handleSuccessfulCheckout(invoice, cart);
       return invoice;
-    } else {
-      _showErrorMessage("Gagal transaksi server");
-      return null;
     }
+
+    _showErrorMessage('Gagal transaksi server');
+    return null;
   }
 
   Future<void> _handleSuccessfulCheckout(
@@ -159,7 +155,6 @@ class CashierController extends ChangeNotifier {
     cart.clearCart();
   }
 
-  // Printer Management
   void initPrinter() async {
     isPrinterLoading = true;
     notifyListeners();
@@ -192,13 +187,11 @@ class CashierController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Settings
   void toggleStrukOption(bool value) {
     withStruk = value;
     notifyListeners();
   }
 
-  // Message Helpers
   void _showSuccessMessage(String message) {
     onShowMessage?.call(message, Colors.green);
   }

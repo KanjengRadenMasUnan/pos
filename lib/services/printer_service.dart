@@ -6,10 +6,6 @@ import 'package:intl/intl.dart';
 import '../models/cart_item_model.dart';
 
 class PrinterService {
-  // ====================
-  // Connection Methods
-  // ====================
-
   Future<bool> checkConnection() async {
     return await PrintBluetoothThermal.bluetoothEnabled;
   }
@@ -29,38 +25,30 @@ class PrinterService {
     }
   }
 
-  // ====================
-  // Printing Methods
-  // ====================
-
-  Future<void> printReceipt({
-    required String invoiceNumber,
-    required List<CartItem> items,
-    required int totalAmount,
-  }) async {
+  Future<void> printStruk(
+    String invoice,
+    List<CartItem> items,
+    int total,
+  ) async {
     final isConnected = await PrintBluetoothThermal.connectionStatus;
 
     if (!isConnected) {
       throw Exception('Printer belum terhubung');
     }
 
-    final bytes = await _generateReceiptBytes(
-      invoiceNumber: invoiceNumber,
+    final bytes = await _generateTicket(
+      invoice: invoice,
       items: items,
-      totalAmount: totalAmount,
+      total: total,
     );
 
     await PrintBluetoothThermal.writeBytes(bytes);
   }
 
-  // ====================
-  // Private Helpers
-  // ====================
-
-  Future<List<int>> _generateReceiptBytes({
-    required String invoiceNumber,
+  Future<List<int>> _generateTicket({
+    required String invoice,
     required List<CartItem> items,
-    required int totalAmount,
+    required int total,
   }) async {
     final profile = await CapabilityProfile.load();
     final generator = Generator(PaperSize.mm58, profile);
@@ -72,19 +60,14 @@ class PrinterService {
       decimalDigits: 0,
     );
 
-    // Header Section
     bytes.addAll(_buildHeader(generator));
 
-    // Invoice Information
-    bytes.addAll(_buildInvoiceInfo(generator, invoiceNumber));
+    bytes.addAll(_buildInvoiceInfo(generator, invoice));
 
-    // Items List
     bytes.addAll(_buildItemsList(generator, items));
 
-    // Total Section
-    bytes.addAll(_buildTotalSection(generator, currencyFormatter, totalAmount));
+    bytes.addAll(_buildTotalSection(generator, currencyFormatter, total));
 
-    // Footer
     bytes.addAll(_buildFooter(generator));
 
     return bytes;
@@ -117,10 +100,10 @@ class PrinterService {
     return bytes;
   }
 
-  List<int> _buildInvoiceInfo(Generator generator, String invoiceNumber) {
+  List<int> _buildInvoiceInfo(Generator generator, String invoice) {
     final bytes = <int>[];
 
-    bytes.addAll(generator.text('No: $invoiceNumber'));
+    bytes.addAll(generator.text('No: $invoice'));
 
     bytes.addAll(
       generator.text(
@@ -161,7 +144,7 @@ class PrinterService {
   List<int> _buildTotalSection(
     Generator generator,
     NumberFormat currencyFormatter,
-    int totalAmount,
+    int total,
   ) {
     final bytes = <int>[];
 
@@ -173,7 +156,7 @@ class PrinterService {
           styles: const PosStyles(bold: true, height: PosTextSize.size2),
         ),
         PosColumn(
-          text: currencyFormatter.format(totalAmount),
+          text: currencyFormatter.format(total),
           width: 6,
           styles: const PosStyles(
             align: PosAlign.right,

@@ -1,5 +1,4 @@
 class TransactionModel {
-  // Properties
   final int id;
   final String transactionId;
   final String invoiceNumber;
@@ -7,7 +6,6 @@ class TransactionModel {
   final String createdAt;
   final List<TransactionItemModel> items;
 
-  // Constructor
   TransactionModel({
     required this.id,
     required this.transactionId,
@@ -17,7 +15,6 @@ class TransactionModel {
     required this.items,
   });
 
-  // Factory Constructor: Convert JSON to TransactionModel
   factory TransactionModel.fromJson(Map<String, dynamic> json) {
     final itemsList = json['items'] as List? ?? [];
 
@@ -37,14 +34,12 @@ class TransactionModel {
 }
 
 class TransactionItemModel {
-  // Properties
   final int productId;
   final String productName;
   final int price;
   final int qty;
   final int subtotal;
 
-  // Constructor
   TransactionItemModel({
     required this.productId,
     required this.productName,
@@ -53,7 +48,6 @@ class TransactionItemModel {
     required this.subtotal,
   });
 
-  // Factory Constructor: Convert JSON to TransactionItemModel
   factory TransactionItemModel.fromJson(Map<String, dynamic> json) {
     return TransactionItemModel(
       productId: json['product_id'] ?? 0,

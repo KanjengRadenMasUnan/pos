@@ -7,12 +7,10 @@ import '../models/cart_item_model.dart';
 import '../models/transaction_model.dart';
 
 class ApiService {
-  // Singleton pattern
   static final ApiService _instance = ApiService._internal();
   factory ApiService() => _instance;
   ApiService._internal();
 
-  // Properties
   late Dio _dio;
 
   String get currentBaseUrl {
@@ -23,7 +21,6 @@ class ApiService {
     }
   }
 
-  // Initialization
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     final savedUrl = prefs.getString('custom_base_url') ?? Config.baseUrl;
@@ -36,12 +33,12 @@ class ApiService {
         headers: {
           'Accept': 'application/json',
           'Content-Type': 'application/json',
+          "X-Requested-With": "XMLHttpRequest",
         },
       ),
     );
   }
 
-  // Server Configuration
   Future<void> updateBaseUrl(String newUrl) async {
     final prefs = await SharedPreferences.getInstance();
     final formattedUrl = newUrl.trim();
@@ -52,11 +49,10 @@ class ApiService {
     print('ApiService: URL berhasil diubah ke $formattedUrl');
   }
 
-  // Server Status
   Future<bool> checkServerStatus() async {
     try {
       final response = await _dio
-          .get('/products')
+          .get('/ping')
           .timeout(const Duration(seconds: 15));
       return response.statusCode == 200;
     } catch (_) {
@@ -67,15 +63,12 @@ class ApiService {
   Future<void> wakeUpServer() async {
     try {
       await _dio.get(
-        '/products',
+        '/ping',
         options: Options(receiveTimeout: const Duration(seconds: 15)),
       );
-    } catch (_) {
-      // Silent fail for wake-up calls
-    }
+    } catch (_) {}
   }
 
-  // Product Operations
   Future<Product?> addProduct(
     String name,
     int price,

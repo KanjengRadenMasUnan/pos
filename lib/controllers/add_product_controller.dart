@@ -1,50 +1,46 @@
 import 'package:flutter/material.dart';
-import '../services/api_service.dart';
+
 import '../models/product_model.dart';
+import '../services/api_service.dart';
 import '../services/sound_service.dart';
 
 class AddProductController extends ChangeNotifier {
   final ApiService _api = ApiService();
 
-  // Text Editing Controllers
   final TextEditingController nameController = TextEditingController();
   final TextEditingController priceController = TextEditingController();
   final TextEditingController stockController = TextEditingController();
   final TextEditingController codeController = TextEditingController();
 
-  // State Variables
   bool isLoading = false;
-  String selectedCategory = "Umum";
+  String selectedCategory = 'Umum';
 
-  // Categories List
   final List<String> categories = [
-    "Umum",
-    "Kabel Data",
-    "Powerbank",
-    "Memory",
-    "Charger",
-    "Batok",
-    "Headset",
-    "Casing",
-    "Kartu Perdana",
-    "Tempered Glass",
-    "Voucher",
-    "Service",
+    'Umum',
+    'Kabel Data',
+    'Powerbank',
+    'Memory',
+    'Charger',
+    'Batok',
+    'Headset',
+    'Casing',
+    'Kartu Perdana',
+    'Tempered Glass',
+    'Voucher',
+    'Service',
   ];
 
-  // Computed Properties
-  String? get scannedBarcode =>
-      codeController.text.trim().isEmpty ? null : codeController.text.trim();
-
-  // Category Management
-  void setCategory(String? newVal) {
-    if (newVal != null) {
-      selectedCategory = newVal;
-      notifyListeners();
-    }
+  String? get scannedBarcode {
+    final value = codeController.text.trim();
+    return value.isEmpty ? null : value;
   }
 
-  // Product Operations
+  void setCategory(String? newVal) {
+    if (newVal == null) return;
+    selectedCategory = newVal;
+    notifyListeners();
+  }
+
   Future<Product?> saveProduct(BuildContext context) async {
     if (nameController.text.isEmpty || priceController.text.isEmpty) {
       _showValidationError(context);
@@ -64,6 +60,7 @@ class AddProductController extends ChangeNotifier {
         _clearForm();
         return product;
       }
+
       return null;
     } catch (e) {
       _handleError(context, e);
@@ -81,7 +78,7 @@ class AddProductController extends ChangeNotifier {
         ? null
         : codeController.text.trim();
 
-    return await _api.addProduct(
+    return _api.addProduct(
       nameController.text,
       harga,
       stok,
@@ -90,7 +87,6 @@ class AddProductController extends ChangeNotifier {
     );
   }
 
-  // Form Operations
   void fillFormFromExisting(Product product) {
     nameController.text = product.name;
     priceController.text = product.price.toString();
@@ -111,11 +107,10 @@ class AddProductController extends ChangeNotifier {
             incoming.contains(cat.toLowerCase()),
       );
     } catch (_) {
-      selectedCategory = "Umum";
+      selectedCategory = 'Umum';
     }
   }
 
-  // Barcode Operations
   void setScannedCode(String code) {
     codeController.text = code;
     SoundService.playBeep();
@@ -127,25 +122,23 @@ class AddProductController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Form Management
   void _clearForm() {
     nameController.clear();
     priceController.clear();
     stockController.clear();
     codeController.clear();
-    selectedCategory = "Umum";
+    selectedCategory = 'Umum';
     notifyListeners();
   }
 
-  // Search Functionality
-  Future<List<Product>> searchProducts(String query) =>
-      _api.searchProducts(query);
+  Future<List<Product>> searchProducts(String query) {
+    return _api.searchProducts(query);
+  }
 
-  // Error Handling
   void _showValidationError(BuildContext context) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text("Nama dan Harga wajib diisi!"),
+        content: Text('Nama dan Harga wajib diisi!'),
         backgroundColor: Colors.red,
       ),
     );
@@ -157,13 +150,12 @@ class AddProductController extends ChangeNotifier {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text("Gagal: ${error.toString()}"),
+        content: Text('Gagal: ${error.toString()}'),
         backgroundColor: Colors.red,
       ),
     );
   }
 
-  // Cleanup
   @override
   void dispose() {
     nameController.dispose();

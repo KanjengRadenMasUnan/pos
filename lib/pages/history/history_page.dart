@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../controllers/history_controller.dart';
 import '../../config/app_theme.dart';
 import '../../utils/currency_format.dart';
@@ -21,95 +22,107 @@ class HistoryPage extends StatelessWidget {
     );
   }
 
-  // AppBar Builder
   AppBar _buildAppBar() {
     return AppBar(
       title: const Text("Riwayat Transaksi"),
       backgroundColor: AppTheme.primaryColor,
       foregroundColor: Colors.white,
-      actions: [
-        // Tombol Refresh di Pojok Kanan Atas
-        Consumer<HistoryController>(
-          builder: (context, controller, _) => IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () => controller.loadHistory(),
-          ),
-        ),
-      ],
+      actions: const [_RefreshButton()],
     );
   }
 }
 
-// Main Body Widget
+/* ===================== BODY ===================== */
+
 class _HistoryBody extends StatelessWidget {
   const _HistoryBody();
 
   @override
   Widget build(BuildContext context) {
     return Column(
-      children: [
-        const _FilterHeader(),
-        Expanded(child: _buildTransactionList()),
+      children: const [
+        _FilterHeader(),
+        Expanded(child: _TransactionList()),
       ],
     );
   }
+}
 
-  Widget _buildTransactionList() {
+/* ===================== REFRESH ===================== */
+
+class _RefreshButton extends StatelessWidget {
+  const _RefreshButton();
+
+  @override
+  Widget build(BuildContext context) {
     return Consumer<HistoryController>(
-      builder: (context, controller, _) {
-        if (controller.isLoading) {
-          return _buildLoadingState();
-        }
-
-        if (controller.transactions.isEmpty) {
-          return _buildEmptyState();
-        }
-
-        return _buildTransactionListView(controller);
-      },
-    );
-  }
-
-  Widget _buildLoadingState() {
-    return const Center(child: CircularProgressIndicator());
-  }
-
-  Widget _buildEmptyState() {
-    return const EmptyData(
-      message: "Tidak ada transaksi pada periode ini",
-      icon: Icons.date_range_outlined,
-    );
-  }
-
-  Widget _buildTransactionListView(HistoryController controller) {
-    return ListView.builder(
-      padding: const EdgeInsets.all(15),
-      itemCount: controller.transactions.length,
-      itemBuilder: (context, index) {
-        final transaction = controller.transactions[index];
-        return _TransactionCard(transaction: transaction);
+      builder: (_, controller, __) {
+        return IconButton(
+          icon: const Icon(Icons.refresh),
+          onPressed: controller.loadHistory,
+        );
       },
     );
   }
 }
 
-// Filter Header Widget
+/* ===================== TRANSACTION LIST ===================== */
+
+class _TransactionList extends StatelessWidget {
+  const _TransactionList();
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<HistoryController>(
+      builder: (_, controller, __) {
+        if (controller.isLoading) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        if (controller.transactions.isEmpty) {
+          return const EmptyData(
+            message: "Tidak ada transaksi pada periode ini",
+            icon: Icons.date_range_outlined,
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(15),
+          itemCount: controller.transactions.length,
+          itemBuilder: (_, i) =>
+              _TransactionCard(transaction: controller.transactions[i]),
+        );
+      },
+    );
+  }
+}
+
+/* ===================== FILTER HEADER ===================== */
+
 class _FilterHeader extends StatelessWidget {
   const _FilterHeader();
 
   @override
   Widget build(BuildContext context) {
     return Consumer<HistoryController>(
-      builder: (context, controller, _) {
+      builder: (_, controller, __) {
         return Container(
           padding: const EdgeInsets.all(15),
-          decoration: _buildHeaderDecoration(),
+          decoration: _headerDecoration(),
           child: Row(
             children: [
-              _buildFilterInfo(controller),
+              _FilterInfo(controller: controller),
               if (controller.selectedDateRange != null)
-                _buildResetButton(controller),
-              _buildDatePickerButton(context, controller),
+                IconButton(
+                  icon: const Icon(Icons.close, color: Colors.red),
+                  onPressed: controller.resetFilter,
+                ),
+              ElevatedButton.icon(
+                onPressed: () => _showDatePicker(context, controller),
+                icon: const Icon(Icons.calendar_month, size: 18),
+                label: const Text("Pilih Tanggal"),
+                style: _datePickerButtonStyle(),
+              ),
             ],
           ),
         );
@@ -117,13 +130,12 @@ class _FilterHeader extends StatelessWidget {
     );
   }
 
-  BoxDecoration _buildHeaderDecoration() {
+  BoxDecoration _headerDecoration() {
     return BoxDecoration(
       color: Colors.white,
       boxShadow: [
         BoxShadow(
           color: Colors.grey.withOpacity(0.1),
-          spreadRadius: 1,
           blurRadius: 5,
           offset: const Offset(0, 3),
         ),
@@ -131,7 +143,22 @@ class _FilterHeader extends StatelessWidget {
     );
   }
 
-  Widget _buildFilterInfo(HistoryController controller) {
+  ButtonStyle _datePickerButtonStyle() {
+    return ElevatedButton.styleFrom(
+      backgroundColor: AppTheme.primaryColor,
+      foregroundColor: Colors.white,
+      textStyle: const TextStyle(fontSize: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 15),
+    );
+  }
+}
+
+class _FilterInfo extends StatelessWidget {
+  final HistoryController controller;
+  const _FilterInfo({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -148,47 +175,19 @@ class _FilterHeader extends StatelessWidget {
       ),
     );
   }
-
-  Widget _buildResetButton(HistoryController controller) {
-    return IconButton(
-      icon: const Icon(Icons.close, color: Colors.red),
-      tooltip: "Reset Filter",
-      onPressed: controller.resetFilter,
-    );
-  }
-
-  Widget _buildDatePickerButton(
-    BuildContext context,
-    HistoryController controller,
-  ) {
-    return ElevatedButton.icon(
-      onPressed: () => _showDatePicker(context, controller),
-      icon: const Icon(Icons.calendar_month, size: 18),
-      label: const Text("Pilih Tanggal"),
-      style: _buildDatePickerButtonStyle(),
-    );
-  }
-
-  ButtonStyle _buildDatePickerButtonStyle() {
-    return ElevatedButton.styleFrom(
-      backgroundColor: AppTheme.primaryColor,
-      foregroundColor: Colors.white,
-      textStyle: const TextStyle(fontSize: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 15),
-    );
-  }
 }
 
-// Date Picker Helper
+/* ===================== DATE PICKER ===================== */
+
 Future<void> _showDatePicker(
   BuildContext context,
   HistoryController controller,
 ) async {
-  final DateTimeRange? pickedRange = await showDateRangePicker(
+  final picked = await showDateRangePicker(
     context: context,
     firstDate: DateTime(2020),
     lastDate: DateTime.now(),
-    builder: (context, child) {
+    builder: (_, child) {
       return Theme(
         data: ThemeData.light().copyWith(
           primaryColor: AppTheme.primaryColor,
@@ -199,12 +198,13 @@ Future<void> _showDatePicker(
     },
   );
 
-  if (pickedRange != null) {
-    controller.applyDateFilter(pickedRange);
+  if (picked != null) {
+    controller.applyDateFilter(picked);
   }
 }
 
-// Transaction Card Widget
+/* ===================== TRANSACTION CARD ===================== */
+
 class _TransactionCard extends StatelessWidget {
   final TransactionModel transaction;
   const _TransactionCard({required this.transaction});
@@ -218,15 +218,28 @@ class _TransactionCard extends StatelessWidget {
       child: ListTile(
         onTap: () => _showTransactionDetail(context, transaction),
         contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
-        leading: _buildTransactionIcon(),
-        title: _buildTransactionTitle(),
-        subtitle: _buildTransactionSubtitle(),
-        trailing: _buildTransactionAmount(),
+        leading: _buildIcon(),
+        title: Text(
+          transaction.invoiceNumber,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text(
+          transaction.createdAt,
+          style: TextStyle(color: Colors.grey[600], fontSize: 12),
+        ),
+        trailing: Text(
+          CurrencyFormat.convertToIdr(transaction.totalAmount, 0),
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+            color: Colors.green,
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildTransactionIcon() {
+  Widget _buildIcon() {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -236,94 +249,83 @@ class _TransactionCard extends StatelessWidget {
       child: const Icon(Icons.receipt, color: AppTheme.primaryColor),
     );
   }
-
-  Widget _buildTransactionTitle() {
-    return Text(
-      transaction.invoiceNumber,
-      style: const TextStyle(fontWeight: FontWeight.bold),
-    );
-  }
-
-  Widget _buildTransactionSubtitle() {
-    return Text(
-      transaction.createdAt,
-      style: TextStyle(color: Colors.grey[600], fontSize: 12),
-    );
-  }
-
-  Widget _buildTransactionAmount() {
-    return Text(
-      CurrencyFormat.convertToIdr(transaction.totalAmount, 0),
-      style: const TextStyle(
-        fontWeight: FontWeight.bold,
-        fontSize: 16,
-        color: Colors.green,
-      ),
-    );
-  }
 }
 
-// Transaction Detail Dialog
+/* ===================== DETAIL DIALOG ===================== */
+
 void _showTransactionDetail(
   BuildContext context,
   TransactionModel transaction,
 ) {
   showDialog(
     context: context,
-    builder: (context) {
-      return AlertDialog(
-        title: _buildDialogTitle(transaction),
-        content: _buildDialogContent(transaction),
-        actions: _buildDialogActions(context),
-      );
-    },
-  );
-}
-
-Widget _buildDialogTitle(TransactionModel transaction) {
-  return Column(
-    children: [
-      const Text(
-        "Detail Transaksi",
-        style: TextStyle(fontWeight: FontWeight.bold),
-      ),
-      const SizedBox(height: 5),
-      Text(
-        transaction.invoiceNumber,
-        style: const TextStyle(fontSize: 14, color: Colors.grey),
-      ),
-    ],
-  );
-}
-
-Widget _buildDialogContent(TransactionModel transaction) {
-  return SizedBox(
-    width: double.maxFinite,
-    child: SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    builder: (_) => AlertDialog(
+      title: Column(
         children: [
-          _buildTransactionInfo(transaction),
-          const Divider(),
-          _buildItemsList(transaction),
-          const Divider(),
-          _buildTotalAmount(transaction),
+          const Text(
+            "Detail Transaksi",
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            transaction.invoiceNumber,
+            style: const TextStyle(fontSize: 14, color: Colors.grey),
+          ),
         ],
       ),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _detailRow("ID Transaksi", "#${transaction.id}"),
+              _detailRow("Tanggal", transaction.createdAt),
+              const Divider(),
+              const Text(
+                "Barang yang dibeli:",
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
+              ...transaction.items.map(_itemCard),
+              const Divider(),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    "TOTAL BAYAR",
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    CurrencyFormat.convertToIdr(transaction.totalAmount, 0),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 18,
+                      color: AppTheme.primaryColor,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text("Tutup"),
+        ),
+        ElevatedButton.icon(
+          onPressed: () => Navigator.pop(context),
+          icon: const Icon(Icons.print, size: 16),
+          label: const Text("Cetak Ulang"),
+        ),
+      ],
     ),
   );
 }
 
-Widget _buildTransactionInfo(TransactionModel transaction) {
-  return Column(
-    children: [
-      _buildDetailRow("ID Transaksi", "#${transaction.id}"),
-      _buildDetailRow("Tanggal", transaction.createdAt),
-    ],
-  );
-}
-
-Widget _buildDetailRow(String label, String value) {
+Widget _detailRow(String label, String value) {
   return Padding(
     padding: const EdgeInsets.only(bottom: 4),
     child: Row(
@@ -336,21 +338,7 @@ Widget _buildDetailRow(String label, String value) {
   );
 }
 
-Widget _buildItemsList(TransactionModel transaction) {
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      const Text(
-        "Barang yang dibeli:",
-        style: TextStyle(fontWeight: FontWeight.bold),
-      ),
-      const SizedBox(height: 10),
-      ...transaction.items.map(_buildItemCard).toList(),
-    ],
-  );
-}
-
-Widget _buildItemCard(TransactionItemModel item) {
+Widget _itemCard(TransactionItemModel item) {
   return Container(
     margin: const EdgeInsets.only(bottom: 8),
     padding: const EdgeInsets.all(8),
@@ -382,38 +370,4 @@ Widget _buildItemCard(TransactionItemModel item) {
       ],
     ),
   );
-}
-
-Widget _buildTotalAmount(TransactionModel transaction) {
-  return Row(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: [
-      const Text("TOTAL BAYAR", style: TextStyle(fontWeight: FontWeight.bold)),
-      Text(
-        CurrencyFormat.convertToIdr(transaction.totalAmount, 0),
-        style: const TextStyle(
-          fontWeight: FontWeight.bold,
-          fontSize: 18,
-          color: AppTheme.primaryColor,
-        ),
-      ),
-    ],
-  );
-}
-
-List<Widget> _buildDialogActions(BuildContext context) {
-  return [
-    TextButton(
-      onPressed: () => Navigator.pop(context),
-      child: const Text("Tutup"),
-    ),
-    ElevatedButton.icon(
-      onPressed: () {
-        // Logic cetak struk ulang bisa ditaruh sini nanti
-        Navigator.pop(context);
-      },
-      icon: const Icon(Icons.print, size: 16),
-      label: const Text("Cetak Ulang"),
-    ),
-  ];
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../models/product_model.dart';
 import '../../controllers/bulk_print_controller.dart';
 import '../../config/app_theme.dart';
@@ -14,29 +15,31 @@ class BulkPrintPage extends StatelessWidget {
       child: Scaffold(
         backgroundColor: AppTheme.backgroundColor,
         appBar: _buildAppBar(),
-        body: Column(
-          children: [_buildSearchBar(), _buildProductList(), _buildBottomBar()],
-        ),
+        body: Column(children: [_SearchBar(), _ProductList(), _BottomBar()]),
       ),
     );
   }
 
-  // AppBar Builder
   AppBar _buildAppBar() {
     return AppBar(
       title: const Text("Cetak Label Massal"),
       backgroundColor: Colors.white,
       foregroundColor: Colors.black,
+      elevation: 1,
     );
   }
+}
 
-  // Search Bar Builder
-  Widget _buildSearchBar() {
+/* ================= SEARCH BAR ================= */
+
+class _SearchBar extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(20),
       color: Colors.white,
+      padding: const EdgeInsets.all(20),
       child: Consumer<BulkPrintController>(
-        builder: (context, controller, child) {
+        builder: (_, controller, __) {
           return TextField(
             decoration: const InputDecoration(
               hintText: "Cari barang...",
@@ -48,31 +51,40 @@ class BulkPrintPage extends StatelessWidget {
       ),
     );
   }
+}
 
-  // Product List Builder
-  Widget _buildProductList() {
+/* ================= PRODUCT LIST ================= */
+
+class _ProductList extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
     return Expanded(
       child: Consumer<BulkPrintController>(
-        builder: (context, controller, child) {
+        builder: (_, controller, __) {
           if (controller.isLoading) {
-            return _buildLoadingIndicator();
+            return const Center(child: CircularProgressIndicator());
           }
 
           if (controller.filteredProducts.isEmpty) {
-            return _buildEmptyState();
+            return _EmptyState();
           }
 
-          return _buildProductsListView(controller);
+          return ListView.builder(
+            padding: const EdgeInsets.all(15),
+            itemCount: controller.filteredProducts.length,
+            itemBuilder: (_, index) {
+              return _ProductItem(product: controller.filteredProducts[index]);
+            },
+          );
         },
       ),
     );
   }
+}
 
-  Widget _buildLoadingIndicator() {
-    return const Center(child: CircularProgressIndicator());
-  }
-
-  Widget _buildEmptyState() {
+class _EmptyState extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -84,117 +96,59 @@ class BulkPrintPage extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _buildProductsListView(BulkPrintController controller) {
-    return ListView.builder(
-      padding: const EdgeInsets.all(15),
-      itemCount: controller.filteredProducts.length,
-      itemBuilder: (context, index) {
-        final product = controller.filteredProducts[index];
-        return _ProductListItem(product: product);
-      },
-    );
-  }
+/* ================= PRODUCT ITEM ================= */
 
-  // Bottom Bar Builder
-  Widget _buildBottomBar() {
+class _ProductItem extends StatelessWidget {
+  final Product product;
+
+  const _ProductItem({required this.product});
+
+  @override
+  Widget build(BuildContext context) {
     return Consumer<BulkPrintController>(
-      builder: (context, controller, child) {
-        final total = controller.getTotalStickers();
+      builder: (_, controller, __) {
+        final qty = controller.printQuantities[product.id] ?? 0;
+        final selected = qty > 0;
 
         return Container(
-          padding: const EdgeInsets.all(20),
-          color: Colors.white,
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: selected ? Border.all(color: Colors.green, width: 2) : null,
+          ),
           child: Row(
             children: [
-              _buildTotalInfo(total),
-              _buildPrintButton(context, controller, total),
+              Icon(
+                Icons.qr_code,
+                size: 40,
+                color: selected ? Colors.green : Colors.grey,
+              ),
+              const SizedBox(width: 15),
+              _ProductInfo(product: product),
+              _QuantityControl(
+                qty: qty,
+                onAdd: () => controller.incrementQty(product.id),
+                onRemove: () => controller.decrementQty(product.id),
+              ),
             ],
           ),
         );
       },
     );
   }
-
-  Widget _buildTotalInfo(int total) {
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text("Total Label:", style: TextStyle(color: Colors.grey)),
-          Text(
-            "$total Lembar",
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: AppTheme.primaryColor,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPrintButton(
-    BuildContext context,
-    BulkPrintController controller,
-    int total,
-  ) {
-    return ElevatedButton.icon(
-      icon: const Icon(Icons.print),
-      label: const Text("CETAK PDF"),
-      onPressed: total > 0 ? () => controller.printSelected(context) : null,
-    );
-  }
 }
 
-// Product List Item Widget
-class _ProductListItem extends StatelessWidget {
+class _ProductInfo extends StatelessWidget {
   final Product product;
 
-  const _ProductListItem({required this.product});
+  const _ProductInfo({required this.product});
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<BulkPrintController>(
-      builder: (context, controller, child) {
-        final quantity = controller.printQuantities[product.id] ?? 0;
-        final isSelected = quantity > 0;
-
-        return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: isSelected
-                ? Border.all(color: Colors.green, width: 2)
-                : null,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                _buildQRCodeIcon(isSelected),
-                const SizedBox(width: 15),
-                _buildProductInfo(),
-                _buildQuantityControls(controller),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildQRCodeIcon(bool isSelected) {
-    return Icon(
-      Icons.qr_code,
-      size: 40,
-      color: isSelected ? Colors.green : Colors.grey,
-    );
-  }
-
-  Widget _buildProductInfo() {
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -211,36 +165,82 @@ class _ProductListItem extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _buildQuantityControls(BulkPrintController controller) {
-    final quantity = controller.printQuantities[product.id] ?? 0;
+class _QuantityControl extends StatelessWidget {
+  final int qty;
+  final VoidCallback onAdd;
+  final VoidCallback onRemove;
 
+  const _QuantityControl({
+    required this.qty,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Row(
       children: [
-        _buildQuantityButton(
-          icon: Icons.remove,
-          onPressed: () => controller.decrementQty(product.id),
-        ),
+        IconButton(icon: const Icon(Icons.remove), onPressed: onRemove),
         Container(
           constraints: const BoxConstraints(minWidth: 30),
           alignment: Alignment.center,
           child: Text(
-            "$quantity",
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            "$qty",
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
         ),
-        _buildQuantityButton(
-          icon: Icons.add,
-          onPressed: () => controller.incrementQty(product.id),
-        ),
+        IconButton(icon: const Icon(Icons.add), onPressed: onAdd),
       ],
     );
   }
+}
 
-  Widget _buildQuantityButton({
-    required IconData icon,
-    required VoidCallback onPressed,
-  }) {
-    return IconButton(icon: Icon(icon), onPressed: onPressed);
+/* ================= BOTTOM BAR ================= */
+
+class _BottomBar extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<BulkPrintController>(
+      builder: (_, controller, __) {
+        final total = controller.getTotalStickers();
+
+        return Container(
+          color: Colors.white,
+          padding: const EdgeInsets.all(20),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      "Total Label",
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                    Text(
+                      "$total Lembar",
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.primaryColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              ElevatedButton.icon(
+                icon: const Icon(Icons.print),
+                label: const Text("CETAK PDF"),
+                onPressed: total > 0
+                    ? () => controller.printSelected(context)
+                    : null,
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 }

@@ -2,13 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
-  // Palet Warna
   static const Color primaryColor = Color(0xFF1565C0); // Biru Gelap
   static const Color seedColor = Color(0xFF1E88E5); // Biru Standar
   static const Color secondaryColor = Color(0xFFFF6F00); // Oranye (Aksen)
   static const Color backgroundColor = Color(
     0xFFF5F5F5,
-  ); // Abu-abu muda (Background)
+  );
   static const Color errorColor = Colors.redAccent;
 
   // Definisi Tema Global

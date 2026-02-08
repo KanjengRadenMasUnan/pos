@@ -1,48 +1,43 @@
 import 'package:flutter/material.dart';
-import '../services/api_service.dart';
+
 import '../models/product_model.dart';
+import '../services/api_service.dart';
 
 class ProductListController extends ChangeNotifier {
-  // Services
   final ApiService _api = ApiService();
 
-  // Edit State
   late TextEditingController nameEditCtrl;
   late TextEditingController priceEditCtrl;
   late TextEditingController stockEditCtrl;
-  String selectedEditCategory = "Umum";
 
-  // Product Data
-  List<Product> _allProducts = []; // Data Master (Jangan diubah)
-  List<Product> products = []; // Data yang ditampilkan
+  String selectedEditCategory = 'Umum';
 
-  // UI State
+  List<Product> _allProducts = [];
+  List<Product> products = [];
+
   bool isLoading = true;
-  String searchQuery = "";
-  String selectedCategory = "Semua";
-  String _currentSort = "name_asc";
+  String searchQuery = '';
+  String selectedCategory = 'Semua';
+  String _currentSort = 'name_asc';
 
-  // Categories
   final List<String> editCategories = [
-    "Umum",
-    "Kabel Data",
-    "Powerbank",
-    "Memory",
-    "Charger",
-    "Batok",
-    "Headset",
-    "Casing",
-    "Kartu Perdana",
-    "Tempered Glass",
-    "Voucher",
-    "Service",
+    'Umum',
+    'Kabel Data',
+    'Powerbank',
+    'Memory',
+    'Charger',
+    'Batok',
+    'Headset',
+    'Casing',
+    'Kartu Perdana',
+    'Tempered Glass',
+    'Voucher',
+    'Service',
   ];
 
-  // Getters
-  List<String> get filterCategories => ["Semua", ...editCategories];
+  List<String> get filterCategories => ['Semua', ...editCategories];
   String get currentSort => _currentSort;
 
-  // Data Loading
   Future<void> fetchProducts() async {
     isLoading = true;
     notifyListeners();
@@ -51,19 +46,39 @@ class ProductListController extends ChangeNotifier {
       _allProducts = await _api.getAllProducts();
       _applyFilters();
     } catch (error) {
-      print("Error loading products: $error");
+      print('Error loading products: $error');
     } finally {
       isLoading = false;
       notifyListeners();
     }
   }
 
-  void loadProducts() => fetchProducts(); // Alias
+  void loadProducts() {
+    fetchProducts();
+  }
 
-  // Filtering and Sorting
+  void setSearch(String query) {
+    searchQuery = query;
+    _applyFilters();
+  }
+
+  void setCategory(String category) {
+    selectedCategory = category;
+    _applyFilters();
+  }
+
+  void sortProducts(String sortType) {
+    _currentSort = sortType;
+    _applyFilters();
+  }
+
+  void searchProduct(String query) {
+    setSearch(query);
+  }
+
   void _applyFilters() {
-    List<Product> filteredProducts = _filterProducts();
-    List<Product> sortedProducts = _sortProducts(filteredProducts);
+    final filteredProducts = _filterProducts();
+    final sortedProducts = _sortProducts(filteredProducts);
 
     products = sortedProducts;
     notifyListeners();
@@ -76,7 +91,7 @@ class ProductListController extends ChangeNotifier {
       );
 
       final matchesCategory =
-          selectedCategory == "Semua" ||
+          selectedCategory == 'Semua' ||
           product.category.toLowerCase().contains(
             selectedCategory.toLowerCase(),
           );
@@ -108,25 +123,6 @@ class ProductListController extends ChangeNotifier {
     return productsToSort;
   }
 
-  // UI Interaction Methods
-  void setSearch(String query) {
-    searchQuery = query;
-    _applyFilters();
-  }
-
-  void setCategory(String category) {
-    selectedCategory = category;
-    _applyFilters();
-  }
-
-  void sortProducts(String sortType) {
-    _currentSort = sortType;
-    _applyFilters();
-  }
-
-  void searchProduct(String query) => setSearch(query);
-
-  // Product Operations
   Future<bool> deleteProduct(int id) async {
     try {
       final success = await _api.deleteProduct(id);
@@ -138,22 +134,21 @@ class ProductListController extends ChangeNotifier {
 
       return success;
     } catch (error) {
-      print("Error deleting product: $error");
+      print('Error deleting product: $error');
       return false;
     }
   }
 
-  // Edit Operations
   void prepareEdit(Product product) {
     nameEditCtrl = TextEditingController(text: product.name);
     priceEditCtrl = TextEditingController(text: product.price.toString());
     stockEditCtrl = TextEditingController(text: product.stock.toString());
 
-    final incomingCategory = (product.category ?? "Umum").trim().toLowerCase();
+    final incomingCategory = (product.category ?? 'Umum').trim().toLowerCase();
 
     selectedEditCategory = editCategories.firstWhere(
       (category) => category.toLowerCase() == incomingCategory,
-      orElse: () => "Umum",
+      orElse: () => 'Umum',
     );
   }
 
@@ -176,7 +171,7 @@ class ProductListController extends ChangeNotifier {
 
       return success;
     } catch (error) {
-      print("Error saving edit: $error");
+      print('Error saving edit: $error');
       return false;
     }
   }
@@ -185,7 +180,6 @@ class ProductListController extends ChangeNotifier {
     return int.parse(text.replaceAll('.', '').replaceAll(',', ''));
   }
 
-  // Cleanup
   void disposeEditControllers() {
     nameEditCtrl.dispose();
     priceEditCtrl.dispose();

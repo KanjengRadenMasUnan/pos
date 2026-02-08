@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../../../controllers/cashier_controller.dart';
-import '../../../providers/cart_provider.dart';
 import '../../../models/product_model.dart';
-import '../../../utils/currency_format.dart'; // Pastikan import ini ada
+import '../../../providers/cart_provider.dart';
+import '../../../utils/currency_format.dart';
 
 class SearchProductSheet extends StatefulWidget {
   const SearchProductSheet({super.key});
@@ -13,10 +14,8 @@ class SearchProductSheet extends StatefulWidget {
 }
 
 class _SearchProductSheetState extends State<SearchProductSheet> {
-  // Controllers
   final TextEditingController _searchCtrl = TextEditingController();
 
-  // Lifecycle Methods
   @override
   void initState() {
     super.initState();
@@ -29,14 +28,12 @@ class _SearchProductSheetState extends State<SearchProductSheet> {
     super.dispose();
   }
 
-  // Initialization
   void _initializeSearch() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<CashierController>(context, listen: false).clearSearch();
     });
   }
 
-  // Build Method
   @override
   Widget build(BuildContext context) {
     return DraggableScrollableSheet(
@@ -49,7 +46,6 @@ class _SearchProductSheetState extends State<SearchProductSheet> {
     );
   }
 
-  // Main Content Builder
   Widget _buildSheetContent(ScrollController scrollController) {
     return Container(
       decoration: const BoxDecoration(
@@ -69,13 +65,12 @@ class _SearchProductSheetState extends State<SearchProductSheet> {
     );
   }
 
-  // Header Section
   Widget _buildHeader() {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         const Text(
-          "Cari Produk",
+          'Cari Produk',
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         IconButton(
@@ -86,13 +81,12 @@ class _SearchProductSheetState extends State<SearchProductSheet> {
     );
   }
 
-  // Search Field Section
   Widget _buildSearchField() {
     return TextField(
       controller: _searchCtrl,
       autofocus: true,
       decoration: InputDecoration(
-        hintText: "Ketik nama barang...",
+        hintText: 'Ketik nama barang...',
         prefixIcon: const Icon(Icons.search),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
         contentPadding: const EdgeInsets.symmetric(horizontal: 15),
@@ -106,14 +100,11 @@ class _SearchProductSheetState extends State<SearchProductSheet> {
     );
   }
 
-  // Search Results Section
   Widget _buildSearchResults(ScrollController scrollController) {
     return Consumer2<CashierController, CartProvider>(
       builder: (context, cashierCtrl, cart, _) {
-        final results = cashierCtrl.searchResults;
-
         return _buildResultsContent(
-          results,
+          cashierCtrl.searchResults,
           scrollController,
           cashierCtrl,
           cart,
@@ -147,7 +138,7 @@ class _SearchProductSheetState extends State<SearchProductSheet> {
           Icon(Icons.keyboard, size: 50, color: Colors.grey[300]),
           const SizedBox(height: 10),
           Text(
-            "Ketik nama barang untuk mencari",
+            'Ketik nama barang untuk mencari',
             style: TextStyle(color: Colors.grey[500]),
           ),
         ],
@@ -158,7 +149,7 @@ class _SearchProductSheetState extends State<SearchProductSheet> {
   Widget _buildNoResultsState() {
     return Center(
       child: Text(
-        "Barang tidak ditemukan",
+        'Barang tidak ditemukan',
         style: TextStyle(color: Colors.grey[400]),
       ),
     );
@@ -181,7 +172,6 @@ class _SearchProductSheetState extends State<SearchProductSheet> {
     );
   }
 
-  // Product Item Builder
   Widget _buildProductItem(
     BuildContext context,
     Product product,
@@ -197,7 +187,7 @@ class _SearchProductSheetState extends State<SearchProductSheet> {
         style: const TextStyle(fontWeight: FontWeight.bold),
       ),
       subtitle: Text(
-        "Stok: $remainingStock  |  ${CurrencyFormat.convertToIdr(product.price, 0)}",
+        'Stok: $remainingStock  |  ${CurrencyFormat.convertToIdr(product.price, 0)}',
         style: TextStyle(
           color: remainingStock <= 0 ? Colors.red : Colors.grey[600],
         ),
@@ -206,7 +196,6 @@ class _SearchProductSheetState extends State<SearchProductSheet> {
     );
   }
 
-  // Stock Calculation
   int _calculateRemainingStock(Product product, CartProvider cart) {
     try {
       final cartItem = cart.items.firstWhere(
@@ -218,7 +207,6 @@ class _SearchProductSheetState extends State<SearchProductSheet> {
     }
   }
 
-  // Add Button Builder
   Widget _buildAddButton(
     int remainingStock,
     Product product,
