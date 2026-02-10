@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
-
 import '../models/product_model.dart';
 import '../models/cart_item_model.dart';
 import '../providers/cart_provider.dart';
